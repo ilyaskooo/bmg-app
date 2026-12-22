@@ -1,0 +1,49 @@
+/* Be My Guest authentic emerald & gold palette (Section 6: preserve venue identity!) */
+:root {
+  --bg: #0f3023;
+  --bg-deep: #081c14;
+  --bg-grad: radial-gradient(ellipse at 25% 0%, #1d4d39 0%, #0f3023 55%, #081c14 100%) fixed;
+  --surface: #143a2b;
+  --surface-elev: #194735;
+  --surface-2: #0a231a;
+  --surface-hover: #1b4d39;
+  --border: rgba(216, 188, 130, 0.18);
+  --border-strong: rgba(216, 188, 130, 0.42);
+  --text: #f5f1e8;
+  --text-muted: rgba(245, 241, 232, 0.68);
+  --text-subtle: rgba(245, 241, 232, 0.46);
+  --accent: #d8bc82;
+  --accent-soft: rgba(216, 188, 130, 0.15);
+  --accent-ink: #0f3023;
+  --font-display: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow: 0 12px 30px rgba(0, 0, 0, 0.34);
+
+  --danger: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.18);
+  --warn: #f5c542;
+  --warn-bg: rgba(245, 197, 66, 0.16);
+  --ok: #4ade80;
+  --ok-bg: rgba(74, 222, 128, 0.16);
+  --info: #60a5fa;
+  --info-bg: rgba(96, 165, 250, 0.16);
+
+  /* Mandatory staff table status colors */
+  --tbl-yellow: #f5c542;
+  --tbl-yellow-bg: rgba(245, 197, 66, 0.22);
+  --tbl-yellow-ink: #fde68a;
+  --tbl-green: #4ade80;
+  --tbl-green-bg: rgba(74, 222, 128, 0.20);
+  --tbl-green-ink: #bbf7d0;
+  --tbl-red: #f87171;
+  --tbl-red-bg: rgba(248, 113, 113, 0.22);
+  --tbl-red-ink: #fecaca;
+  --tbl-free: rgba(245, 241, 232, 0.30);
+  --tbl-free-bg: rgba(245, 241, 232, 0.06);
+  --tbl-free-ink: #f5f1e8;
+  --tbl-oos: rgba(148, 163, 184, 0.4);
+  --tbl-oos-bg: rgba(148, 163, 184, 0.12);
+  --tbl-oos-ink: rgba(245, 241, 232, 0.55);
+}

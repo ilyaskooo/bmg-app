@@ -1,0 +1,1057 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BMG CRM — Этап 1: Макеты (Обзор, Зал, Заказы)</title>
+  <style>
+    :root {
+      /* Brand palette strictly from provided Be My Guest menu HTML */
+      --bg-deep: #081C14;
+      --bg-main: #0F3023;
+      --bg-grad: radial-gradient(ellipse at 25% 0%, #1D4D39 0%, #0F3023 55%, #081C14 100%);
+      --surface: #143A2B;
+      --surface-elev: #194735;
+      --surface-sunk: #0A231A;
+      --border: rgba(216, 188, 130, 0.16);
+      --border-strong: rgba(216, 188, 130, 0.38);
+      --gold: #D8BC82;
+      --gold-soft: rgba(216, 188, 130, 0.14);
+      --gold-ink: #0F3023;
+      --cream: #F5F1E8;
+      --muted: rgba(245, 241, 232, 0.66);
+      --subtle: rgba(245, 241, 232, 0.44);
+
+      /* Semantic table & status colors */
+      --st-yellow: #F5C542;
+      --st-yellow-bg: rgba(245, 197, 66, 0.16);
+      --st-green: #4ADE80;
+      --st-green-bg: rgba(74, 222, 128, 0.16);
+      --st-red: #F87171;
+      --st-red-bg: rgba(248, 113, 113, 0.18);
+      --st-free: rgba(245, 241, 232, 0.28);
+      --st-free-bg: rgba(245, 241, 232, 0.06);
+      --st-blue: #60A5FA;
+      --st-blue-bg: rgba(96, 165, 250, 0.16);
+
+      --font-serif: Georgia, "Times New Roman", serif;
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.36);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; }
+    body {
+      font-family: var(--font-sans);
+      color: var(--cream);
+      background: #06140E;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    button { font-family: inherit; color: inherit; cursor: pointer; }
+    svg.icon { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    svg.icon-lg { width: 22px; height: 22px; }
+
+    /* Stage 1 Presentation Toolbar */
+    .stage-bar {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      background: rgba(6, 20, 14, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .stage-title { display: flex; align-items: center; gap: 10px; }
+    .stage-pill {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--gold-soft);
+      color: var(--gold);
+      border: 1px solid var(--border-strong);
+    }
+    .seg-group {
+      display: inline-flex;
+      background: var(--surface-sunk);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.15s ease;
+    }
+    .seg-btn:hover { color: var(--cream); }
+    .seg-btn.active { background: var(--gold); color: var(--gold-ink); }
+
+    /* Viewport Frame Wrapper */
+    .preview-stage {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      padding: 18px;
+      overflow: auto;
+      background: radial-gradient(circle at 50% 0%, #113526 0%, #05110C 70%);
+    }
+    .device-frame {
+      width: 100%;
+      max-width: 1400px;
+      min-height: calc(100vh - 96px);
+      background: var(--bg-grad);
+      border: 1px solid var(--border-strong);
+      border-radius: 22px;
+      overflow: hidden;
+      display: flex;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+      position: relative;
+      transition: max-width 0.25s ease;
+    }
+    .device-frame.vp-tablet { max-width: 860px; border-width: 8px; border-color: #0D2219; border-radius: 26px; }
+    .device-frame.vp-mobile { max-width: 400px; border-width: 10px; border-color: #0D2219; border-radius: 36px; flex-direction: column; min-height: 780px; max-height: 820px; }
+
+    /* CRM App Shell: Sidebar (Desktop full / Tablet compact / Mobile hidden) */
+    .crm-side {
+      width: 224px;
+      flex-shrink: 0;
+      background: rgba(8, 28, 20, 0.85);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 12px;
+      gap: 6px;
+    }
+    .brand-lockup { padding: 4px 10px 16px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+    .brand-lockup h1 { font-family: var(--font-serif); color: var(--gold); font-size: 21px; margin: 0; letter-spacing: 0.02em; }
+    .brand-lockup span { font-size: 10px; color: var(--subtle); text-transform: uppercase; letter-spacing: 0.14em; }
+    .nav-item {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 14px;
+      font-weight: 500;
+      text-align: left;
+      transition: 0.15s ease;
+      position: relative;
+    }
+    .nav-item:hover:not(:disabled) { background: rgba(255, 255, 255, 0.04); color: var(--cream); }
+    .nav-item.active {
+      background: var(--gold-soft);
+      color: var(--gold);
+      border-color: var(--border-strong);
+      font-weight: 600;
+    }
+    .nav-item.future { opacity: 0.42; cursor: default; }
+    .nav-badge {
+      margin-left: auto;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--st-red);
+      color: #fff;
+    }
+    .side-footer { margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+    .avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--gold), #A98A4F);
+      color: var(--gold-ink); font-weight: 700; font-size: 13px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    /* Tablet Compact Sidebar */
+    .device-frame.vp-tablet .crm-side { width: 74px; padding: 16px 8px; align-items: center; }
+    .device-frame.vp-tablet .brand-lockup { padding: 0 0 14px; text-align: center; }
+    .device-frame.vp-tablet .brand-lockup h1 { font-size: 17px; }
+    .device-frame.vp-tablet .brand-lockup span,
+    .device-frame.vp-tablet .nav-label,
+    .device-frame.vp-tablet .side-meta { display: none; }
+    .device-frame.vp-tablet .nav-item { justify-content: center; width: 48px; height: 48px; padding: 0; }
+    .device-frame.vp-tablet .nav-badge { position: absolute; top: 4px; right: 4px; margin: 0; padding: 0 5px; font-size: 10px; }
+
+    /* Mobile Bottom Navigation */
+    .crm-bottom-nav { display: none; }
+    .device-frame.vp-mobile .crm-side { display: none; }
+    .device-frame.vp-mobile .crm-bottom-nav {
+      display: flex;
+      background: rgba(8, 28, 20, 0.96);
+      border-top: 1px solid var(--border);
+      padding: 6px 6px 10px;
+      justify-content: space-around;
+      flex-shrink: 0;
+    }
+    .bnav-btn {
+      flex: 1; border: none; background: transparent; color: var(--muted);
+      padding: 6px 2px; border-radius: 10px; font-size: 11px; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; gap: 3px; position: relative;
+    }
+    .bnav-btn.active { color: var(--gold); background: var(--gold-soft); }
+
+    /* Main Workspace */
+    .crm-workspace { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow-y: auto; }
+    .top-bar {
+      padding: 18px 24px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .device-frame.vp-mobile .top-bar { padding: 14px 16px 8px; }
+    .page-h { font-family: var(--font-serif); font-size: 26px; color: var(--gold); margin: 0; }
+    .device-frame.vp-mobile .page-h { font-size: 22px; }
+    .page-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .screen-body { padding: 0 24px 26px; flex: 1; }
+    .device-frame.vp-mobile .screen-body { padding: 0 14px 18px; }
+
+    /* Shared Cards & Pills */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .card-title { font-size: 14px; font-weight: 700; color: var(--cream); margin: 0; letter-spacing: 0.01em; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-sunk);
+      color: var(--cream);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: 0.15s;
+    }
+    .btn:hover { border-color: var(--border-strong); background: var(--surface-elev); }
+    .btn-gold { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
+    .btn-gold:hover { filter: brightness(1.06); background: var(--gold); }
+    .btn-danger { background: var(--st-red-bg); color: var(--st-red); border-color: rgba(248, 113, 113, 0.35); }
+    .btn-ok { background: var(--st-green-bg); color: var(--st-green); border-color: rgba(74, 222, 128, 0.35); }
+    .btn-warn { background: var(--st-yellow-bg); color: var(--st-yellow); border-color: rgba(245, 197, 66, 0.35); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      white-space: nowrap;
+    }
+    .b-yellow { background: var(--st-yellow-bg); color: var(--st-yellow); }
+    .b-green { background: var(--st-green-bg); color: var(--st-green); }
+    .b-red { background: var(--st-red-bg); color: var(--st-red); }
+    .b-blue { background: var(--st-blue-bg); color: var(--st-blue); }
+    .b-gold { background: var(--gold-soft); color: var(--gold); }
+    .b-muted { background: var(--st-free-bg); color: var(--muted); }
+
+    /* SCREEN 1: OVERVIEW */
+    .kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
+    .device-frame.vp-tablet .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+    .device-frame.vp-mobile .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .kpi {
+      background: linear-gradient(160deg, #174332 0%, #102F23 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; }
+    .kpi-val { font-size: 24px; font-weight: 700; color: var(--cream); letter-spacing: -0.02em; }
+    .device-frame.vp-mobile .kpi-val { font-size: 20px; }
+    .kpi-delta { font-size: 11px; font-weight: 600; color: var(--st-green); }
+    .kpi-delta.neg { color: var(--st-red); }
+    .kpi-delta.warn { color: var(--st-yellow); }
+
+    .ov-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; }
+    .device-frame.vp-tablet .ov-grid,
+    .device-frame.vp-mobile .ov-grid { grid-template-columns: 1fr; }
+
+    .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+    .device-frame.vp-mobile .charts-row { grid-template-columns: 1fr; }
+
+    .attn-list { display: flex; flex-direction: column; gap: 9px; }
+    .attn-item {
+      background: var(--surface-sunk);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--st-yellow);
+      border-radius: 12px;
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: 0.15s;
+    }
+    .attn-item:hover { border-color: var(--border-strong); background: rgba(255,255,255,0.03); }
+    .attn-item.crit { border-left-color: var(--st-red); }
+    .attn-item.info { border-left-color: var(--st-blue); }
+    .attn-title { font-size: 13px; font-weight: 700; color: var(--cream); }
+    .attn-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .bar-row { display: flex; align-items: center; gap: 10px; font-size: 12px; margin-bottom: 9px; }
+    .bar-label { width: 128px; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-track { flex: 1; height: 9px; border-radius: 999px; background: var(--surface-sunk); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #B8985B, var(--gold)); }
+    .bar-num { width: 42px; text-align: right; color: var(--gold); font-weight: 700; }
+
+    /* SCREEN 2: FLOOR PLAN */
+    .floor-layout { display: grid; grid-template-columns: 1fr 340px; gap: 14px; align-items: start; }
+    .device-frame.vp-tablet .floor-layout,
+    .device-frame.vp-mobile .floor-layout { grid-template-columns: 1fr; }
+    .legend-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+    .floor-canvas {
+      background:
+        linear-gradient(rgba(216,188,130,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(216,188,130,0.04) 1px, transparent 1px),
+        #0A231A;
+      background-size: 28px 28px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px;
+      overflow-x: auto;
+    }
+    .floor-svg { width: 100%; height: auto; display: block; min-width: 520px; }
+    .tbl-node { cursor: pointer; transition: transform 0.12s ease; }
+    .tbl-node:hover .tbl-shape { stroke-width: 3; }
+
+    .drawer-card {
+      background: linear-gradient(170deg, #16402F 0%, #0E2B20 100%);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .detail-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+    .kv-box { background: var(--surface-sunk); border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px; }
+    .kv-k { font-size: 11px; color: var(--subtle); }
+    .kv-v { font-size: 13px; font-weight: 700; margin-top: 2px; }
+    .order-mini-row { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+    .order-mini-row:last-child { border-bottom: none; }
+
+    /* SCREEN 3: ORDERS KANBAN */
+    .kanban-board {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(225px, 1fr));
+      gap: 12px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      align-items: start;
+    }
+    .device-frame.vp-mobile .kanban-board {
+      grid-template-columns: repeat(6, 265px);
+      scroll-snap-type: x mandatory;
+    }
+    .k-col {
+      background: rgba(10, 35, 26, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px;
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      scroll-snap-align: start;
+    }
+    .k-col-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 4px 4px 8px; border-bottom: 1px solid var(--border);
+      font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gold);
+    }
+    .k-count { background: var(--gold-soft); color: var(--gold); padding: 1px 8px; border-radius: 999px; font-size: 11px; }
+    .k-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+    }
+    .k-card.allergy { border-color: rgba(248, 113, 113, 0.65); box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.25); }
+    .k-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .k-table-num {
+      font-family: var(--font-serif);
+      font-size: 28px;
+      line-height: 1;
+      color: var(--gold);
+      font-weight: 700;
+    }
+    .k-order-id { font-size: 11px; color: var(--subtle); margin-top: 2px; }
+    .k-timer { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--st-green-bg); color: var(--st-green); }
+    .k-timer.late { background: var(--st-red-bg); color: var(--st-red); }
+    .k-items { font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+    .k-comment {
+      font-size: 12px;
+      color: var(--st-yellow);
+      background: var(--st-yellow-bg);
+      padding: 6px 8px;
+      border-radius: 8px;
+    }
+    .k-allergy {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--st-red);
+      background: var(--st-red-bg);
+      padding: 6px 8px;
+      border-radius: 8px;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .k-actions { display: flex; gap: 6px; margin-top: 2px; }
+
+    /* Toast */
+    .toast-box {
+      position: fixed; right: 20px; bottom: 20px; z-index: 200;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .toast {
+      background: #143A2B; color: var(--cream);
+      border: 1px solid var(--gold);
+      padding: 10px 14px; border-radius: 10px; font-size: 13px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Simple Modal */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.62); z-index: 150;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-box {
+      background: var(--surface); border: 1px solid var(--border-strong);
+      border-radius: 18px; max-width: 420px; width: 100%; padding: 20px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+    }
+    .modal-box h3 { font-family: var(--font-serif); color: var(--gold); margin: 0 0 8px; }
+    .txt-input {
+      width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-sunk); color: var(--cream); font-family: inherit; font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Stage 1 Presentation Controls -->
+  <div class="stage-bar">
+    <div class="stage-title">
+      <span class="stage-pill">Этап 1 · Проектирование</span>
+      <strong style="font-family:var(--font-serif);color:var(--gold);font-size:16px">BMG — Be My Guest CRM</strong>
+    </div>
+
+    <div class="seg-group" id="screen-switcher">
+      <button class="seg-btn active" data-screen="overview">1. Обзор</button>
+      <button class="seg-btn" data-screen="floor">2. Зал</button>
+      <button class="seg-btn" data-screen="orders">3. Заказы</button>
+    </div>
+
+    <div class="seg-group" id="vp-switcher">
+      <button class="seg-btn active" data-vp="desktop">Компьютер</button>
+      <button class="seg-btn" data-vp="tablet">Планшет</button>
+      <button class="seg-btn" data-vp="mobile">Телефон</button>
+    </div>
+  </div>
+
+  <!-- Interactive Device Preview -->
+  <div class="preview-stage">
+    <div class="device-frame" id="device-frame">
+      <!-- Desktop / Tablet Sidebar -->
+      <aside class="crm-side" id="crm-side"></aside>
+
+      <!-- Workspace -->
+      <main class="crm-workspace" id="crm-workspace"></main>
+
+      <!-- Mobile Bottom Nav -->
+      <nav class="crm-bottom-nav" id="crm-bottom-nav"></nav>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-box" class="toast-box"></div>
+
+  <script>
+    const ICONS = {
+      overview: '<svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>',
+      floor: '<svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M3 12h18"/></svg>',
+      orders: '<svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="19" cy="17" r="3"/></svg>',
+      bookings: '<svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>',
+      menu: '<svg class="icon" viewBox="0 0 24 24"><path d="M4 19h16M6 15a6 6 0 0 1 12 0M12 6v3"/></svg>',
+      chat: '<svg class="icon" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 16 0z"/></svg>',
+      guests: '<svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/></svg>',
+      alert: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 9v5M12 17h.01"/></svg>',
+      clock: '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+      receipt: '<svg class="icon" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>',
+      check: '<svg class="icon" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>',
+      flame: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 3c2 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 0 2 1 3 2 3-1-3 0-5 1-7z"/></svg>',
+      cup: '<svg class="icon" viewBox="0 0 24 24"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9zM16 10h2a2 2 0 0 1 0 4h-2"/></svg>',
+    };
+
+    const state = {
+      screen: 'overview',
+      vp: 'desktop',
+      period: 'today', // today | week | month
+      selectedTableId: 't5',
+      dept: 'kitchen', // kitchen | bar | hookah
+      layoutEdit: false,
+      tables: [
+        { id: 't1', num: '1', seats: 2, zone: 'Основной зал', x: 60, y: 65, w: 72, h: 66, shape: 'round', status: 'free' },
+        { id: 't2', num: '2', seats: 2, zone: 'Основной зал', x: 170, y: 65, w: 72, h: 66, shape: 'round', status: 'green', guests: 'Тимур + 1', since: '42 мин', orderNo: '#418', items: [['Qarışıq pizza', 17], ['Manqo Portağal', 9]], note: 'Без лука' },
+        { id: 't3', num: '3', seats: 4, zone: 'Основной зал', x: 280, y: 62, w: 112, h: 72, shape: 'rect', status: 'yellow', guests: 'Анар (бронь 19:30)', bookingCode: 'BMG-4821', since: 'Через 18 мин', orderNo: 'Предзаказ #421', items: [['Pestolu toyuqlu fettuccine', 14], ['Moxito ×2', 18]], allergy: 'Орехи — не подтверждено шефом', allergyConfirmed: false, note: 'Опоздание до 15 мин' },
+        { id: 't4', num: '4', seats: 4, zone: 'У окна', x: 432, y: 62, w: 112, h: 72, shape: 'rect', status: 'free' },
+        { id: 't5', num: '5', seats: 4, zone: 'Основной зал', x: 60, y: 176, w: 116, h: 76, shape: 'rect', status: 'red', guests: 'Лейла + 3', since: '1 ч 28 мин', orderNo: '#411', items: [['Dumanlı steak ×2', 36], ['Cappuccino ×2', 16], ['Qəlyan premium', 30]], allergy: 'Лактоза — подтверждено шефом', allergyConfirmed: true, billRequested: true, unreadChat: 1, note: 'Попросили счёт' },
+        { id: 't6', num: '6', seats: 6, zone: 'Основной зал', x: 215, y: 172, w: 148, h: 82, shape: 'rect', status: 'green', guests: 'Семья Рамазановых', since: '25 мин', orderNo: '#422', items: [['Düşbərə ×2', 16], ['Be My Burger dana', 15], ['Apple kivi ×2', 22]], note: 'Детский стул' },
+        { id: 't7', num: '7', seats: 4, zone: 'У окна', x: 406, y: 176, w: 112, h: 76, shape: 'rect', status: 'green', guests: 'Орхан + 2', since: '14 мин', orderNo: '#424', items: [['Sezar salatı', 13], ['Ice Mocha ×2', 19]], note: '' },
+        { id: 't8', num: '8', seats: 2, zone: 'Терраса', x: 60, y: 294, w: 78, h: 66, shape: 'round', status: 'free' },
+        { id: 't9', num: '9', seats: 4, zone: 'Терраса', x: 176, y: 292, w: 112, h: 70, shape: 'rect', status: 'yellow', guests: 'Сабина (бронь 20:00)', bookingCode: 'BMG-7319', since: 'Через 48 мин', note: 'Терраса, без сквозняка' },
+        { id: 't10', num: '10', seats: 8, zone: 'VIP Lounge', x: 332, y: 286, w: 196, h: 84, shape: 'sofa', status: 'green', guests: 'VIP компания · 7 чел.', since: '51 мин', orderNo: '#416', items: [['Səhər/Qəlyanaltı mix', 40], ['Dumanlı steak ×2', 36], ['Qəlyan premium ×2', 60]], allergy: 'Креветки — подтверждено', allergyConfirmed: true, unreadChat: 2, note: 'Освежить угли через 15 мин' },
+      ],
+      orders: [
+        { id: '#425', dept: 'kitchen', table: '6', status: 'new', created: '19:14', waitMin: 2, items: ['Düşbərə ×2', 'Pollo Parmigiana ×1'], comment: 'Подать суп сразу', allergy: '' },
+        { id: '#421', dept: 'kitchen', table: '3', status: 'new', created: '19:02', waitMin: 14, items: ['Pestolu toyuqlu fettuccine ×1'], comment: 'Предзаказ к 19:30', allergy: 'Аллергия: орехи — ждёт подтверждения шефа!' },
+        { id: '#424', dept: 'kitchen', table: '7', status: 'accepted', created: '19:09', waitMin: 7, items: ['Toyuqlu Sezar salatı ×2', 'Marqarita ×1'], comment: 'Без крутонов в 1 салате', allergy: '' },
+        { id: '#418', dept: 'kitchen', table: '2', status: 'cooking', created: '18:56', waitMin: 20, items: ['Qarışıq pizza ×1', 'Ev sayağı kartof ×1'], comment: 'Нарезать на 8 частей', allergy: '' },
+        { id: '#422', dept: 'kitchen', table: '6', status: 'ready', created: '18:50', waitMin: 26, items: ['Be My Burger dana ×1', 'Kartof Fri ×1'], comment: '', allergy: '' },
+        { id: '#416', dept: 'kitchen', table: '10', status: 'served', created: '18:34', waitMin: 18, items: ['Dumanlı steak ×2', 'Kiyev kotlet ×1'], comment: 'Medium well', allergy: '' },
+        { id: '#411', dept: 'kitchen', table: '5', status: 'done', created: '17:58', waitMin: 15, items: ['Dumanlı steak ×2', 'Çoban salatı ×1'], comment: '', allergy: '' },
+
+        { id: '#B19', dept: 'bar', table: '7', status: 'new', created: '19:13', waitMin: 3, items: ['Ice Mocha ×2', 'Limon Fresh ×1'], comment: 'Меньше сахара', allergy: '' },
+        { id: '#B18', dept: 'bar', table: '6', status: 'accepted', created: '19:10', waitMin: 6, items: ['Apple kivi ×2', 'Cola zero ×1'], comment: 'Без льда в колу', allergy: '' },
+        { id: '#B16', dept: 'bar', table: '10', status: 'cooking', created: '19:04', waitMin: 12, items: ['Qrafin böyuk limonad ×1', 'Hario V60 ×2'], comment: '', allergy: '' },
+        { id: '#B14', dept: 'bar', table: '2', status: 'ready', created: '18:59', waitMin: 17, items: ['Manqo Portağal ×2'], comment: '', allergy: '' },
+        { id: '#B11', dept: 'bar', table: '5', status: 'done', created: '18:10', waitMin: 7, items: ['Cappuccino ×2'], comment: '', allergy: '' },
+
+        { id: '#H09', dept: 'hookah', table: '10', status: 'cooking', created: '18:55', waitMin: 21, items: ['Qəlyan premium · Манго–маракуйя', 'Средний (5/10)'], comment: 'Заменить угли через 15 мин', allergy: '' },
+        { id: '#H08', dept: 'hookah', table: '5', status: 'done', created: '18:05', waitMin: 12, items: ['Qəlyan premium · Цитрус микс', 'Лёгкий (3/10)'], comment: '', allergy: '' },
+      ],
+    };
+
+    const PERIOD_DATA = {
+      today: {
+        label: 'Сегодня · 22 дек',
+        kpis: [
+          ['Выручка', '2 480 ₼', '+14% к вчера', ''],
+          ['Заказы', '64', '+9 за последний час', ''],
+          ['Брони', '18', '4 на ближайший час', ''],
+          ['Занятость', '68%', '7 из 10 столов', ''],
+          ['Неявки', '1', 'Ждёт решения', 'warn'],
+          ['Оценка', '4.8 ★', '+0.2 за неделю', ''],
+        ],
+        revBars: [320, 410, 380, 520, 610, 490, 680],
+        revLabels: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
+        hourly: [12, 24, 38, 45, 62, 85, 92, 74, 58],
+        depts: [['Кухня', 1320, '#D8BC82'], ['Бар', 740, '#4ADE80'], ['Кальянная', 420, '#60A5FA']],
+      },
+      week: {
+        label: 'Неделя · 16–22 дек',
+        kpis: [
+          ['Выручка', '16 940 ₼', '+11% к прошлой', ''],
+          ['Заказы', '438', 'Ср. чек 38,7 ₼', ''],
+          ['Брони', '114', '89% доходимость', ''],
+          ['Занятость', '74%', 'Пик: Пт 20:00–22:00', ''],
+          ['Неявки', '6', '5,2% от броней', 'warn'],
+          ['Оценка', '4.7 ★', '42 новых отзыва', ''],
+        ],
+        revBars: [1850, 2120, 2040, 2480, 3190, 2780, 2480],
+        revLabels: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
+        hourly: [18, 30, 44, 52, 70, 91, 96, 82, 61],
+        depts: [['Кухня', 9180, '#D8BC82'], ['Бар', 4940, '#4ADE80'], ['Кальянная', 2820, '#60A5FA']],
+      },
+      month: {
+        label: 'Месяц · Декабрь',
+        kpis: [
+          ['Выручка', '68 420 ₼', '+19% к ноябрю', ''],
+          ['Заказы', '1 792', 'Ср. чек 38,2 ₼', ''],
+          ['Брони', '452', 'Лидер: столы №3, №10', ''],
+          ['Занятость', '71%', 'Выходные: 93%', ''],
+          ['Неявки', '19', '4,2% от броней', 'warn'],
+          ['Оценка', '4.8 ★', '168 отзывов', ''],
+        ],
+        revBars: [14200, 16100, 17400, 20720],
+        revLabels: ['Нед 1', 'Нед 2', 'Нед 3', 'Нед 4'],
+        hourly: [16, 28, 42, 54, 68, 88, 94, 80, 64],
+        depts: [['Кухня', 37100, '#D8BC82'], ['Бар', 19840, '#4ADE80'], ['Кальянная', 11480, '#60A5FA']],
+      },
+    };
+
+    const KANBAN_COLS = [
+      ['new', 'Новый'],
+      ['accepted', 'Принят'],
+      ['cooking', 'Готовится'],
+      ['ready', 'Готов'],
+      ['served', 'Передан в зал'],
+      ['done', 'Завершён'],
+    ];
+
+    function toast(msg) {
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      document.getElementById('toast-box').appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    function renderNav() {
+      const navDefs = [
+        ['overview', 'Обзор', ICONS.overview, '', true],
+        ['floor', 'Зал', ICONS.floor, '7', true],
+        ['orders', 'Заказы', ICONS.orders, '3', true],
+        ['bookings', 'Брони', ICONS.bookings, '', false],
+        ['menu', 'Меню / стоп', ICONS.menu, '', false],
+        ['chat', 'Чат', ICONS.chat, '3', false],
+        ['guests', 'Гости', ICONS.guests, '', false],
+      ];
+
+      document.getElementById('crm-side').innerHTML = `
+        <div class="brand-lockup">
+          <h1>BMG</h1>
+          <span>Be My Guest · CRM</span>
+        </div>
+        ${navDefs.map(([id, label, icon, badge, enabled]) => `
+          <button class="nav-item ${state.screen === id ? 'active' : ''} ${enabled ? '' : 'future'}" ${enabled ? `data-nav="${id}"` : 'title="Этап 2 — после одобрения макетов"'}>
+            ${icon}
+            <span class="nav-label">${label}</span>
+            ${badge && enabled ? `<span class="nav-badge">${badge}</span>` : ''}
+          </button>
+        `).join('')}
+        <div class="side-footer">
+          <div class="avatar">Р</div>
+          <div class="side-meta">
+            <div style="font-size:13px;font-weight:700">Рустам</div>
+            <div style="font-size:11px;color:var(--subtle)">Владелец · Смена</div>
+          </div>
+        </div>
+      `;
+      document.querySelectorAll('#crm-side [data-nav]').forEach((b) => {
+        b.onclick = () => switchScreen(b.dataset.nav);
+      });
+
+      document.getElementById('crm-bottom-nav').innerHTML = [
+        ['overview', 'Обзор', ICONS.overview],
+        ['floor', 'Зал', ICONS.floor],
+        ['orders', 'Заказы', ICONS.orders],
+      ].map(([id, label, icon]) => `
+        <button class="bnav-btn ${state.screen === id ? 'active' : ''}" data-bnav="${id}">${icon}<span>${label}</span></button>
+      `).join('');
+      document.querySelectorAll('[data-bnav]').forEach((b) => {
+        b.onclick = () => switchScreen(b.dataset.bnav);
+      });
+    }
+
+    function switchScreen(scr) {
+      state.screen = scr;
+      document.querySelectorAll('#screen-switcher .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.screen === scr));
+      renderNav();
+      renderWorkspace();
+    }
+
+    function renderWorkspace() {
+      const ws = document.getElementById('crm-workspace');
+      if (state.screen === 'overview') return renderOverview(ws);
+      if (state.screen === 'floor') return renderFloor(ws);
+      if (state.screen === 'orders') return renderOrders(ws);
+    }
+
+    function renderBarSvg(vals, labels) {
+      const max = Math.max(...vals);
+      const w = 480, h = 155, padB = 26, padT = 14;
+      const colW = w / vals.length;
+      return `
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block">
+          ${vals.map((v, i) => {
+            const bh = ((v / max) * (h - padB - padT));
+            const x = i * colW + colW * 0.2;
+            const bw = colW * 0.6;
+            const y = h - padB - bh;
+            return `
+              <rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="6" fill="url(#goldGrad)" opacity="${i === vals.length - 1 ? 1 : 0.72}"/>
+              <text x="${x + bw / 2}" y="${h - 8}" text-anchor="middle" fill="rgba(245,241,232,0.6)" font-size="11">${labels[i]}</text>
+              <text x="${x + bw / 2}" y="${y - 4}" text-anchor="middle" fill="#D8BC82" font-size="10" font-weight="700">${v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v}</text>
+            `;
+          }).join('')}
+          <defs>
+            <linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#E8CF96"/>
+              <stop offset="100%" stop-color="#9E7E43"/>
+            </linearGradient>
+          </defs>
+        </svg>`;
+    }
+
+    function renderAreaSvg(vals) {
+      const w = 420, h = 135, padB = 22, padT = 12;
+      const hrs = ['13', '15', '17', '18', '19', '20', '21', '22', '23'];
+      const pts = vals.map((v, i) => [20 + (i * (w - 40)) / (vals.length - 1), h - padB - (v / 100) * (h - padB - padT)]);
+      const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+      const area = `${line} L${pts[pts.length - 1][0]},${h - padB} L${pts[0][0]},${h - padB} Z`;
+      return `
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block">
+          <path d="${area}" fill="rgba(74,222,128,0.16)"/>
+          <path d="${line}" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linejoin="round"/>
+          ${pts.map((p, i) => `
+            <circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#4ADE80"/>
+            <text x="${p[0]}" y="${h - 6}" text-anchor="middle" fill="rgba(245,241,232,0.55)" font-size="10">${hrs[i]}:00</text>
+          `).join('')}
+        </svg>`;
+    }
+
+    function renderOverview(ws) {
+      const d = PERIOD_DATA[state.period];
+      const deptTotal = d.depts.reduce((s, x) => s + x[1], 0);
+      ws.innerHTML = `
+        <div class="top-bar">
+          <div>
+            <h2 class="page-h">Обзор</h2>
+            <div class="page-sub">${d.label} · Все данные синхронизируются в реальном времени</div>
+          </div>
+          <div class="seg-group" id="period-seg">
+            ${[['today', 'Сегодня'], ['week', 'Неделя'], ['month', 'Месяц']].map(([k, l]) => `<button class="seg-btn ${state.period === k ? 'active' : ''}" data-p="${k}">${l}</button>`).join('')}
+          </div>
+        </div>
+
+        <div class="screen-body">
+          <div class="kpi-grid">
+            ${d.kpis.map(([lbl, val, delta, cls]) => `
+              <div class="kpi">
+                <div class="kpi-top"><span>${lbl}</span></div>
+                <div class="kpi-val">${val}</div>
+                <div class="kpi-delta ${cls}">${delta}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="ov-grid">
+            <div class="card">
+              <div class="card-head">
+                <h3 class="card-title">Выручка по дням</h3>
+                <span class="badge b-gold">Источник: касса</span>
+              </div>
+              ${renderBarSvg(d.revBars, d.revLabels)}
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3 class="card-title" style="display:flex;align-items:center;gap:7px">${ICONS.alert} Требует внимания</h3>
+                <span class="badge b-red">5 событий</span>
+              </div>
+              <div class="attn-list">
+                <div class="attn-item crit">
+                  <div>
+                    <div class="attn-title">Аллергия: стол №3 (орехи)</div>
+                    <div class="attn-sub">Pestolu fettuccine · ждёт подтверждения шефа</div>
+                  </div>
+                  <button class="btn btn-sm btn-danger" data-jump="orders">Открыть</button>
+                </div>
+                <div class="attn-item crit">
+                  <div>
+                    <div class="attn-title">Зависший заказ #418 (20 мин)</div>
+                    <div class="attn-sub">Стол №2 · кухня · Qarışıq pizza</div>
+                  </div>
+                  <button class="btn btn-sm btn-warn" data-jump="orders">К доске</button>
+                </div>
+                <div class="attn-item">
+                  <div>
+                    <div class="attn-title">Запрос счёта: стол №5</div>
+                    <div class="attn-sub">Гости ждут счёт · 82,00 ₼</div>
+                  </div>
+                  <button class="btn btn-sm btn-gold" data-jump="floor">К столу</button>
+                </div>
+                <div class="attn-item">
+                  <div>
+                    <div class="attn-title">Опаздывающий гость (BMG-9041)</div>
+                    <div class="attn-sub">+12 мин · авто-отмена отключена</div>
+                  </div>
+                  <button class="btn btn-sm" onclick="window._bmgToast('Открыта карточка брони BMG-9041')">Связаться</button>
+                </div>
+                <div class="attn-item info">
+                  <div>
+                    <div class="attn-title">3 непрочитанных сообщения</div>
+                    <div class="attn-sub">VIP стол №10 и стол №5</div>
+                  </div>
+                  <button class="btn btn-sm" onclick="window._bmgToast('Чат будет подключён на Этапе 2')">Чат</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="charts-row">
+            <div class="card">
+              <div class="card-head"><h3 class="card-title">Загрузка зала по часам</h3><span class="badge b-green">Пик 20:00–21:00</span></div>
+              ${renderAreaSvg(d.hourly)}
+            </div>
+            <div class="card">
+              <div class="card-head"><h3 class="card-title">Продажи подразделений</h3><span class="badge b-gold">${deptTotal.toLocaleString('ru-RU')} ₼</span></div>
+              ${d.depts.map(([name, val, col]) => {
+                const pct = Math.round((val / deptTotal) * 100);
+                return `
+                  <div class="bar-row">
+                    <div class="bar-label">${name}</div>
+                    <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div>
+                    <div class="bar-num">${pct}%</div>
+                  </div>`;
+              }).join('')}
+              <div style="border-top:1px solid var(--border);margin:12px 0 10px"></div>
+              <div class="card-title" style="margin-bottom:8px">Популярные позиции</div>
+              ${[['Dumanlı steak', 94], ['Qarışıq pizza', 81], ['Qəlyan premium', 76], ['Manqo Portağal', 64]].map(([n, p]) => `
+                <div class="bar-row"><div class="bar-label">${n}</div><div class="bar-track"><div class="bar-fill" style="width:${p}%"></div></div><div class="bar-num">${p}%</div></div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+      ws.querySelectorAll('#period-seg button').forEach((b) => {
+        b.onclick = () => { state.period = b.dataset.p; renderOverview(ws); };
+      });
+      ws.querySelectorAll('[data-jump]').forEach((b) => {
+        b.onclick = () => switchScreen(b.dataset.jump);
+      });
+    }
+
+    function renderFloor(ws) {
+      const stMeta = {
+        free: { fill: 'rgba(245,241,232,0.06)', stroke: 'rgba(245,241,232,0.28)', ink: '#F5F1E8', label: 'Свободен' },
+        yellow: { fill: 'rgba(245,197,66,0.22)', stroke: '#F5C542', ink: '#FDE68A', label: 'Забронирован' },
+        green: { fill: 'rgba(74,222,128,0.20)', stroke: '#4ADE80', ink: '#BBF7D0', label: 'Гости за столом' },
+        red: { fill: 'rgba(248,113,113,0.22)', stroke: '#F87171', ink: '#FECACA', label: 'Запросили счёт' },
+      };
+      const sel = state.tables.find((t) => t.id === state.selectedTableId) || state.tables[0];
+      const sm = stMeta[sel.status];
+
+      ws.innerHTML = `
+        <div class="top-bar">
+          <div>
+            <h2 class="page-h">Зал</h2>
+            <div class="legend-row">
+              <span><i class="dot" style="background:var(--st-yellow)"></i>Забронирован</span>
+              <span><i class="dot" style="background:var(--st-green)"></i>Гости сидят</span>
+              <span><i class="dot" style="background:var(--st-red)"></i>Запросили счёт</span>
+              <span><i class="dot" style="background:var(--st-free)"></i>Свободен</span>
+            </div>
+          </div>
+          <button class="btn ${state.layoutEdit ? 'btn-gold' : ''}" id="btn-edit-layout">${state.layoutEdit ? 'Готово' : 'Настроить схему'}</button>
+        </div>
+
+        <div class="screen-body">
+          <div class="floor-layout">
+            <div class="floor-canvas">
+              <svg class="floor-svg" viewBox="0 0 600 400">
+                <text x="60" y="38" fill="rgba(216,188,130,0.6)" font-size="11" letter-spacing="1.6">ОСНОВНОЙ ЗАЛ / У ОКНА</text>
+                <text x="60" y="274" fill="rgba(216,188,130,0.6)" font-size="11" letter-spacing="1.6">ТЕРРАСА · VIP LOUNGE</text>
+                ${state.tables.map((t) => {
+                  const m = stMeta[t.status];
+                  const isSel = t.id === sel.id;
+                  const rx = t.shape === 'round' ? t.h / 2 : (t.shape === 'sofa' ? 20 : 12);
+                  return `
+                    <g class="tbl-node" data-tid="${t.id}">
+                      <rect class="tbl-shape" x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}" rx="${rx}" fill="${m.fill}" stroke="${isSel ? '#F5F1E8' : m.stroke}" stroke-width="${isSel ? 3.5 : 2}"/>
+                      <text x="${t.x + t.w / 2}" y="${t.y + t.h / 2 - 4}" text-anchor="middle" fill="${m.ink}" font-family="Georgia,serif" font-size="18" font-weight="700">№${t.num}</text>
+                      <text x="${t.x + t.w / 2}" y="${t.y + t.h / 2 + 14}" text-anchor="middle" fill="rgba(245,241,232,0.72)" font-size="10">${t.seats} мест${t.unreadChat ? ' · ✉' : ''}</text>
+                      ${t.allergy && !t.allergyConfirmed ? `<circle cx="${t.x + t.w - 6}" cy="${t.y + 6}" r="7" fill="#F87171"/><text x="${t.x + t.w - 6}" y="${t.y + 10}" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">!</text>` : ''}
+                    </g>`;
+                }).join('')}
+              </svg>
+            </div>
+
+            <div class="drawer-card">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+                <div>
+                  <div style="font-size:11px;color:var(--subtle);text-transform:uppercase;letter-spacing:0.08em">${sel.zone}</div>
+                  <div style="font-family:var(--font-serif);font-size:28px;color:var(--gold);line-height:1.1">Стол №${sel.num}</div>
+                </div>
+                <span class="badge ${sel.status === 'red' ? 'b-red' : sel.status === 'green' ? 'b-green' : sel.status === 'yellow' ? 'b-yellow' : 'b-muted'}">${sm.label}</span>
+              </div>
+
+              <div class="detail-kv">
+                <div class="kv-box"><div class="kv-k">Мест</div><div class="kv-v">${sel.seats} чел.</div></div>
+                <div class="kv-box"><div class="kv-k">Время</div><div class="kv-v">${sel.since || '—'}</div></div>
+                <div class="kv-box" style="grid-column:span 2"><div class="kv-k">Гости / Бронь</div><div class="kv-v">${sel.guests || 'Свободен'}${sel.bookingCode ? ` · ${sel.bookingCode}` : ''}</div></div>
+              </div>
+
+              ${sel.allergy ? `
+                <div class="k-allergy" style="margin-bottom:10px;justify-content:space-between">
+                  <span>${ICONS.alert} ${sel.allergy}</span>
+                  ${!sel.allergyConfirmed ? `<button class="btn btn-sm btn-ok" id="tbl-alg-ok">Подтв.</button>` : ''}
+                </div>` : ''}
+
+              ${sel.note ? `<div class="k-comment" style="margin-bottom:10px">${sel.note}</div>` : ''}
+
+              ${sel.items?.length ? `
+                <div style="margin-bottom:12px">
+                  <div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:4px">Текущий заказ ${sel.orderNo || ''}</div>
+                  ${sel.items.map(([n, p]) => `<div class="order-mini-row"><span>${n}</span><strong>${p.toFixed(2)} ₼</strong></div>`).join('')}
+                  <div class="order-mini-row" style="font-size:15px;color:var(--gold)"><strong>Итого</strong><strong>${sel.items.reduce((s, x) => s + x[1], 0).toFixed(2)} ₼</strong></div>
+                </div>` : ''}
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <button class="btn btn-gold" id="tbl-act-main">${sel.status === 'free' ? 'Посадить' : sel.status === 'yellow' ? 'Гость прибыл' : 'Счёт / закрыть'}</button>
+                <button class="btn" onclick="window._bmgToast('Открыт связанный чат стола №${sel.num}')">${ICONS.chat} Чат${sel.unreadChat ? ` (${sel.unreadChat})` : ''}</button>
+                <button class="btn btn-sm" onclick="window._bmgToast('Режим пересадки стола №${sel.num}')">Пересадить</button>
+                <button class="btn btn-sm btn-danger" id="tbl-bill">${sel.status === 'red' ? 'Освободить' : 'Запрос счёта'}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      ws.querySelector('#btn-edit-layout').onclick = () => { state.layoutEdit = !state.layoutEdit; toast(state.layoutEdit ? 'Режим настройки схемы (Этап 2: drag & drop)' : 'Схема сохранена'); renderFloor(ws); };
+      ws.querySelectorAll('.tbl-node').forEach((g) => {
+        g.onclick = () => { state.selectedTableId = g.dataset.tid; renderFloor(ws); };
+      });
+      const ao = ws.querySelector('#tbl-alg-ok');
+      if (ao) ao.onclick = () => { sel.allergyConfirmed = true; sel.allergy = 'Орехи — подтверждено шефом'; toast('Аллергия подтверждена (записано в журнал)'); renderFloor(ws); };
+      ws.querySelector('#tbl-act-main').onclick = () => {
+        if (sel.status === 'free' || sel.status === 'yellow') { sel.status = 'green'; sel.since = 'Только что'; sel.guests = sel.guests || 'Гости стола ' + sel.num; }
+        else if (sel.status === 'green') sel.status = 'red';
+        else { sel.status = 'free'; sel.guests = ''; sel.items = []; sel.since = ''; sel.allergy = ''; }
+        renderFloor(ws);
+      };
+      ws.querySelector('#tbl-bill').onclick = () => {
+        sel.status = sel.status === 'red' ? 'free' : 'red';
+        toast(sel.status === 'red' ? `Стол №${sel.num}: запрошен счёт (нельзя считать свободным)` : `Стол №${sel.num} освобождён`);
+        renderFloor(ws);
+      };
+    }
+
+    function renderOrders(ws) {
+      const deptOrders = state.orders.filter((o) => o.dept === state.dept);
+      ws.innerHTML = `
+        <div class="top-bar">
+          <div>
+            <h2 class="page-h">Заказы</h2>
+            <div class="page-sub">Live Kanban · обновления без перезагрузки</div>
+          </div>
+          <div class="seg-group" id="dept-seg">
+            <button class="seg-btn ${state.dept === 'kitchen' ? 'active' : ''}" data-d="kitchen">${ICONS.flame} Кухня</button>
+            <button class="seg-btn ${state.dept === 'bar' ? 'active' : ''}" data-d="bar">${ICONS.cup} Бар</button>
+            <button class="seg-btn ${state.dept === 'hookah' ? 'active' : ''}" data-d="hookah">Кальянная</button>
+          </div>
+        </div>
+
+        <div class="screen-body">
+          <div class="kanban-board">
+            ${KANBAN_COLS.map(([stKey, stLabel]) => {
+              const cards = deptOrders.filter((o) => o.status === stKey);
+              const nextIdx = KANBAN_COLS.findIndex((c) => c[0] === stKey) + 1;
+              const nextLabel = KANBAN_COLS[nextIdx]?.[1];
+              return `
+                <div class="k-col">
+                  <div class="k-col-head"><span>${stLabel}</span><span class="k-count">${cards.length}</span></div>
+                  ${cards.map((o) => `
+                    <div class="k-card ${o.allergy ? 'allergy' : ''}">
+                      <div class="k-card-top">
+                        <div>
+                          <div class="k-table-num">№${o.table}</div>
+                          <div class="k-order-id">${o.id} · ${o.created}</div>
+                        </div>
+                        <span class="k-timer ${o.waitMin >= 15 ? 'late' : ''}">${o.waitMin} мин</span>
+                      </div>
+                      <div class="k-items">${o.items.map((it) => `<div>• ${it}</div>`).join('')}</div>
+                      ${o.comment ? `<div class="k-comment">${o.comment}</div>` : ''}
+                      ${o.allergy ? `<div class="k-allergy">${ICONS.alert} ${o.allergy}</div>` : ''}
+                      <div class="k-actions">
+                        ${nextLabel ? `<button class="btn btn-sm btn-gold" style="flex:1" data-adv="${o.id}">${nextLabel} →</button>` : `<span class="badge b-green" style="width:100%;justify-content:center">${ICONS.check} Завершён</span>`}
+                        ${stKey !== 'done' ? `<button class="btn btn-sm btn-danger" data-cancel="${o.id}" title="Отмена / возврат с причиной">✕</button>` : ''}
+                      </div>
+                    </div>
+                  `).join('') || `<div style="font-size:12px;color:var(--subtle);text-align:center;padding:24px 0">Пусто</div>`}
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      ws.querySelectorAll('#dept-seg button').forEach((b) => {
+        b.onclick = () => { state.dept = b.dataset.d; renderOrders(ws); };
+      });
+      ws.querySelectorAll('[data-adv]').forEach((b) => {
+        b.onclick = () => {
+          const o = state.orders.find((x) => x.id === b.dataset.adv);
+          if (o.allergy) return toast('Заблокировано: сначала подтвердите аллергию (шеф / старший смены)!');
+          const idx = KANBAN_COLS.findIndex((c) => c[0] === o.status);
+          if (idx < KANBAN_COLS.length - 1) {
+            o.status = KANBAN_COLS[idx + 1][0];
+            toast(`Заказ ${o.id} (стол №${o.table}) → ${KANBAN_COLS[idx + 1][1]}`);
+            renderOrders(ws);
+          }
+        };
+      });
+      ws.querySelectorAll('[data-cancel]').forEach((b) => {
+        b.onclick = () => openCancelModal(b.dataset.cancel);
+      });
+    }
+
+    function openCancelModal(orderId) {
+      document.getElementById('modal-root').innerHTML = `
+        <div class="modal-bg" id="mbg">
+          <div class="modal-box">
+            <h3>Отмена / возврат заказа ${orderId}</h3>
+            <p style="font-size:12px;color:var(--muted);margin:0 0 10px">Причина обязательно фиксируется в журнале действий.</p>
+            <textarea class="txt-input" id="cancel-reason" rows="3" placeholder="Например: гость передумал / закончился ингредиент..."></textarea>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <button class="btn btn-danger" id="cm-ok" style="flex:1">Подтвердить отмену</button>
+              <button class="btn" id="cm-no">Назад</button>
+            </div>
+          </div>
+        </div>`;
+      document.getElementById('cm-no').onclick = () => { document.getElementById('modal-root').innerHTML = ''; };
+      document.getElementById('mbg').onclick = (e) => { if (e.target.id === 'mbg') document.getElementById('modal-root').innerHTML = ''; };
+      document.getElementById('cm-ok').onclick = () => {
+        const r = document.getElementById('cancel-reason').value.trim();
+        if (r.length < 3) return toast('Укажите причину отмены');
+        state.orders = state.orders.filter((x) => x.id !== orderId);
+        document.getElementById('modal-root').innerHTML = '';
+        toast(`Заказ ${orderId} отменён · причина записана в журнал`);
+        renderOrders(document.getElementById('crm-workspace'));
+      };
+    }
+
+    window._bmgToast = toast;
+
+    document.querySelectorAll('#screen-switcher .seg-btn').forEach((b) => {
+      b.onclick = () => switchScreen(b.dataset.screen);
+    });
+    document.querySelectorAll('#vp-switcher .seg-btn').forEach((b) => {
+      b.onclick = () => {
+        state.vp = b.dataset.vp;
+        document.querySelectorAll('#vp-switcher .seg-btn').forEach((x) => x.classList.toggle('active', x.dataset.vp === state.vp));
+        const fr = document.getElementById('device-frame');
+        fr.classList.toggle('vp-tablet', state.vp === 'tablet');
+        fr.classList.toggle('vp-mobile', state.vp === 'mobile');
+      };
+    });
+
+    renderNav();
+    renderWorkspace();
+  </script>
+</body>
+</html>

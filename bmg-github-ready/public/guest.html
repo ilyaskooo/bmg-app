@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0f3023">
+  <title>Be My Guest — BMG Guest</title>
+  <link rel="stylesheet" href="/css/tokens-guest.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/bmg-ui.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1 id="venue-name">Be My Guest</h1>
+        <small id="venue-sub">Premium Lounge</small>
+      </div>
+      <nav class="nav-tabs guest-desktop-nav" id="guest-nav"></nav>
+      <div class="row" style="flex-wrap:nowrap;flex-shrink:0">
+        <select id="lang-select" class="input" style="width:auto;min-height:36px;padding:4px 8px;font-size:12px;font-weight:700" aria-label="Language">
+          <option value="ru">RU</option>
+          <option value="az">AZ</option>
+          <option value="en">EN</option>
+        </select>
+        <a class="btn btn-sm" id="crm-link" href="/crm" style="min-height:36px">CRM</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container guest-mobile-pad">
+    <div id="outage-banner" class="banner banner-warn small" style="display:none"></div>
+    <div id="allergy-banner" class="banner banner-info small"></div>
+    <div id="guest-view"></div>
+  </main>
+
+  <nav class="bottom-nav" id="guest-bottom-nav"></nav>
+  <button id="cart-fab" class="btn btn-primary cart-fab" style="display:none"></button>
+  <div id="modal-root"></div>
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <script src="/js/icons.js"></script>
+  <script src="/js/i18n.js"></script>
+  <script src="/js/guest-app.js"></script>
+</body>
+</html>

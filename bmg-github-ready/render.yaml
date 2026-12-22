@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: bmg-be-my-guest
+    runtime: node
+    plan: free
+    buildCommand: "echo No build step required"
+    startCommand: "node server.js"
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATA_DIR
+        value: /app/data
+      # NOTE: On Render Starter plan ($7/mo) uncomment disk below to persist db.json across redeploys:
+      # disk:
+      #   name: bmg-data
+      #   mountPath: /app/data
+      #   sizeGB: 1

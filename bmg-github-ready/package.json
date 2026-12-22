@@ -1,0 +1,13 @@
+{
+  "name": "bmg-platform",
+  "version": "1.0.0",
+  "description": "Be My Guest (BMG) — HoReCa Dual-Contour Platform (BMG Guest + BMG CRM)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/verify.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
