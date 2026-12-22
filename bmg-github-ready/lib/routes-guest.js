@@ -1,6 +1,17 @@
 const crypto = require('crypto');
 const { hashPassword, verifyPassword } = require('./seed-data');
-const { sendJSON, sendError, readBody, getBearerToken } = require('./http-utils');
+const {
+  sendJSON,
+  sendError,
+  readBody,
+  getBearerToken,
+  getClientIp,
+  buildSessionCookie,
+  buildClearSessionCookie,
+  createRateLimiter,
+} = require('./http-utils');
+const guestAuthLimiter = createRateLimiter(20, 60000);
+const { validateAttachments } = require('./chat-attachments');
 const { rankPairings, draftGoogleMapsReview, summarizeTechCardCheck } = require('./ai-assistant');
 
 function makeToken() {
@@ -174,6 +185,7 @@ async function handleGuestRoute(store, req, res, pathname, query, limiter) {
         aiEnabled: Boolean(s.aiEnabled),
         outageMode: Boolean(s.outageMode),
         ageRestrictionEnabled: Boolean(s.ageRestrictionEnabled),
+        floorRotation: Number(s.floorRotation || 0),
         depositPolicyNote: s.depositPolicyNote,
       },
       allergens: store.state.allergens,
@@ -216,9 +228,11 @@ async function handleGuestRoute(store, req, res, pathname, query, limiter) {
 
   if (method === 'POST' && pathname === '/api/guest/chat') {
     const auth = getGuestSession(store, req);
-    const body = await readBody(req);
-    const text = store.sanitizeForAI(body.text || '', 600);
-    if (!text) return sendError(res, 400, 'Введите сообщение', 'EMPTY_MESSAGE');
+    const body = await readBody(req, 12 * 1024 * 1024);
+    const text = store.sanitizeForAI(body.text || '', 1200);
+    const { attachments, error: attErr } = validateAttachments(body.attachments, (p) => store.id(p));
+    if (attErr) return sendError(res, 400, attErr, 'INVALID_ATTACHMENT');
+    if (!text && !attachments.length) return sendError(res, 400, 'Введите сообщение или прикрепите файл', 'EMPTY_MESSAGE');
     store.state.guestThreads = store.state.guestThreads || [];
     let thread = null;
     if (auth) thread = store.state.guestThreads.find((t) => t.guestId === auth.guest.id);
@@ -245,6 +259,7 @@ async function handleGuestRoute(store, req, res, pathname, query, limiter) {
       sender: 'guest',
       senderName: auth ? auth.guest.name : (body.guestName || 'Гость'),
       text,
+      attachments,
       at: new Date().toISOString(),
     };
     thread.messages.push(msg);
@@ -316,7 +331,7 @@ async function handleGuestRoute(store, req, res, pathname, query, limiter) {
     const body = await readBody(req);
     const phone = normalizePhone(body.phone);
     if (!phone) return sendError(res, 400, 'Укажите корректный номер телефона', 'INVALID_PHONE');
-    const code = String(Math.floor(1000 + Math.random() * 9000));
+    const code = String(crypto.randomInt(1000, 10000));
     const entry = {
       code,
       purpose: body.purpose || 'verify',
@@ -348,6 +363,9 @@ async function handleGuestRoute(store, req, res, pathname, query, limiter) {
 
   // GUEST AUTH (optional — G-01)
   if (method === 'POST' && pathname === '/api/guest/auth/register') {
+    if (!guestAuthLimiter(`reg:${getClientIp(req)}`)) {
+      return sendError(res, 429, 'Слишком много попыток регистрации. Подождите минуту.', 'AUTH_RATE_LIMITED');
+    }
     const body = await readBody(req);
     const phone = normalizePhone(body.phone);
     if (!phone) return sendError(res, 400, 'Укажите корректный телефон', 'INVALID_PHONE');
@@ -355,10 +373,6 @@ async function handleGuestRoute(store, req, res, pathname, query, limiter) {
     if (!body.password || String(body.password).length < 6) return sendError(res, 400, 'Пароль минимум 6 символов', 'WEAK_PASSWORD');
     if (!body.consentPD) return sendError(res, 400, 'Требуется согласие на обработку персональных данных', 'CONSENT_REQUIRED');
 
-    const sms = store.smsCodes.get(phone);
-    if (!sms || !sms.verified) {
-      return sendError(res, 400, 'Сначала подтвердите номер телефона кодом из SMS', 'PHONE_NOT_VERIFIED');
-    }
     if (store.state.guests.some((g) => g.phone === phone && !g.deleted)) {
       return sendError(res, 409, 'Аккаунт с этим номером уже существует', 'ALREADY_EXISTS');
     }
@@ -383,10 +397,14 @@ async function handleGuestRoute(store, req, res, pathname, query, limiter) {
     const token = makeToken();
     store.sessions.set(token, { type: 'guest', userId: guest.id, createdAt: Date.now(), lastSeenAt: Date.now() });
     store.audit({ action: 'guest.registered', entity: 'guest', entityId: guest.id, actor: guest.name, actorId: guest.id, source: 'guest' });
-    return sendJSON(res, 201, { token, guest: sanitizeGuest(guest) });
+    store.broadcast('crm', 'guest_registered', { guestId: guest.id, name: guest.name });
+    return sendJSON(res, 201, { token, guest: sanitizeGuest(guest) }, { 'Set-Cookie': buildSessionCookie(token, req, 7 * 86400) });
   }
 
   if (method === 'POST' && pathname === '/api/guest/auth/login') {
+    if (!guestAuthLimiter(`login:${getClientIp(req)}`)) {
+      return sendError(res, 429, 'Слишком много попыток входа. Подождите минуту.', 'AUTH_RATE_LIMITED');
+    }
     const body = await readBody(req);
     const phone = normalizePhone(body.phone);
     const guest = phone ? store.state.guests.find((g) => g.phone === phone && !g.deleted) : null;
@@ -395,7 +413,7 @@ async function handleGuestRoute(store, req, res, pathname, query, limiter) {
     }
     const token = makeToken();
     store.sessions.set(token, { type: 'guest', userId: guest.id, createdAt: Date.now(), lastSeenAt: Date.now() });
-    return sendJSON(res, 200, { token, guest: sanitizeGuest(guest) });
+    return sendJSON(res, 200, { token, guest: sanitizeGuest(guest) }, { 'Set-Cookie': buildSessionCookie(token, req, 7 * 86400) });
   }
 
   if (method === 'POST' && pathname === '/api/guest/auth/reset-password') {
@@ -415,7 +433,7 @@ async function handleGuestRoute(store, req, res, pathname, query, limiter) {
   if (method === 'POST' && pathname === '/api/guest/auth/logout') {
     const token = getBearerToken(req);
     if (token) store.sessions.delete(token);
-    return sendJSON(res, 200, { ok: true });
+    return sendJSON(res, 200, { ok: true }, { 'Set-Cookie': buildClearSessionCookie(req) });
   }
 
   // Update guest profile / change phone / confirm 18+
@@ -476,6 +494,9 @@ async function handleGuestRoute(store, req, res, pathname, query, limiter) {
       number: t.number,
       capacity: t.capacity,
       zone: t.zone,
+      shape: t.shape || 'rect',
+      chairLayout: t.chairLayout || 'auto',
+      rotation: Number(t.rotation || 0),
       x: t.x,
       y: t.y,
       w: t.w,
@@ -484,7 +505,7 @@ async function handleGuestRoute(store, req, res, pathname, query, limiter) {
         ? 'available'
         : 'busy',
     }));
-    return sendJSON(res, 200, { date, time, durationMinutes, tables });
+    return sendJSON(res, 200, { date, time, durationMinutes, tables, zones: store.state.floorZones || [] });
   }
 
   // TEMPORARY TABLE HOLD (G-02: 5-10 min lock to prevent double booking)
@@ -506,20 +527,12 @@ async function handleGuestRoute(store, req, res, pathname, query, limiter) {
     return sendJSON(res, 201, { hold });
   }
 
-  // CREATE BOOKING (G-02, G-03, Q-03: guest w/ or w/o account, SMS verified phone required)
+  // CREATE BOOKING (G-02, G-03: guest w/ or w/o account, no SMS code required)
   if (method === 'POST' && pathname === '/api/guest/bookings') {
     const body = await readBody(req);
     const auth = getGuestSession(store, req);
     const phone = normalizePhone(auth ? auth.guest.phone : body.phone);
     if (!phone) return sendError(res, 400, 'Укажите корректный номер телефона', 'INVALID_PHONE');
-
-    // Without account: phone MUST be SMS-verified (Q-03)
-    if (!auth) {
-      const sms = store.smsCodes.get(phone);
-      if (!sms || !sms.verified) {
-        return sendError(res, 400, 'Для брони без аккаунта подтвердите номер телефона кодом из SMS', 'PHONE_NOT_VERIFIED');
-      }
-    }
 
     const { tableId, date, time, guestsCount, gracePeriodMinutes, notes, holderToken, preorderItems, orderComment, age18Confirmed } = body;
     const table = store.state.tables.find((t) => t.id === tableId);
@@ -555,7 +568,7 @@ async function handleGuestRoute(store, req, res, pathname, query, limiter) {
     }
 
     const isLargeParty = count >= (store.state.settings.largePartyThreshold || 8);
-    const code = 'BMG-' + String(Math.floor(1000 + Math.random() * 9000));
+    const code = 'BMG-' + String(crypto.randomInt(1000, 10000));
     const bookingId = store.id('b');
 
     let orderObj = null;

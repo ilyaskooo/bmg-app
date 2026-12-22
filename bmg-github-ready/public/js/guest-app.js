@@ -3,7 +3,6 @@
   const ico = (name, cls = 'ico') => (window.bmgIcon ? window.bmgIcon(name, cls) : '');
 
   const state = {
-    token: localStorage.getItem('bmg_guest_token') || '',
     guest: null,
     venue: { name: 'Be My Guest', subtitle: 'Premium Lounge', phone: '+994 12 555 00 88' },
     config: null,
@@ -20,6 +19,11 @@
     popularItems: [],
     lang: localStorage.getItem('bmg_lang') || 'ru',
     tab: 'home', // home | menu | booking | cart | chat | history | reviews | account
+    authGateMode: 'register', // register | login
+    authForm: { name: '', phone: '', password: '', consentPD: false },
+    loginForm: { phone: '', password: '' },
+    splashStartAt: Date.now(),
+    floorZones: [],
     selectedCat: 'all',
     search: '',
     cart: [],
@@ -27,6 +31,7 @@
     holderToken: localStorage.getItem('bmg_hold_tok') || ('ht-' + Math.random().toString(36).slice(2, 12)),
     chatThreadId: localStorage.getItem('bmg_guest_thread') || '',
     chatMessages: [],
+    chatPendingAtts: [],
     bookingForm: {
       date: new Date().toISOString().slice(0, 10),
       time: '19:30',
@@ -80,13 +85,53 @@
   const fmtDate = (iso) => new Date(iso).toLocaleDateString(t('locale'));
   const fmtTime = (iso) => new Date(iso).toLocaleTimeString(t('locale'), { hour: '2-digit', minute: '2-digit' });
 
+  function renderFlagButtons(containerId) {
+    const host = document.getElementById(containerId);
+    if (!host) return;
+    const langs = [
+      { code: 'ru', label: 'Русский' },
+      { code: 'az', label: 'Azərbaycan' },
+      { code: 'en', label: 'English' },
+    ];
+    host.innerHTML = langs.map((l) => `
+      <button type="button" class="flag-btn ${state.lang === l.code ? 'active' : ''}" data-lang="${l.code}" title="${l.label}" aria-label="${l.label}" aria-pressed="${state.lang === l.code}">
+        ${window.bmgFlag ? window.bmgFlag(l.code) : l.code.toUpperCase()}
+      </button>
+    `).join('');
+    host.querySelectorAll('.flag-btn').forEach((btn) => {
+      btn.onclick = () => {
+        state.lang = btn.dataset.lang;
+        localStorage.setItem('bmg_lang', state.lang);
+        applyLangMeta();
+        renderChrome();
+        renderView();
+      };
+    });
+  }
+
   function applyLangMeta() {
     document.documentElement.lang = state.lang;
     document.title = t('pageTitle');
-    const crmLink = document.getElementById('crm-link');
-    if (crmLink) crmLink.textContent = t('crmBtn');
-    const langSel = document.getElementById('lang-select');
-    if (langSel) langSel.value = state.lang;
+    const st = document.getElementById('splash-tagline');
+    if (st) st.textContent = t('splashTagline');
+    renderFlagButtons('lang-flags');
+  }
+
+  function hideSplash() {
+    const sp = document.getElementById('bmg-splash');
+    if (!sp || sp.classList.contains('hidden')) return;
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const minMs = reduced ? 0 : 720;
+    const elapsed = Date.now() - (state.splashStartAt || 0);
+    const wait = Math.max(0, minMs - elapsed);
+    setTimeout(() => {
+      sp.classList.add('hidden');
+      setTimeout(() => { if (sp.parentNode) sp.remove(); }, 460);
+    }, wait);
+  }
+
+  function needsAuthGate() {
+    return !state.guest;
   }
 
   function toast(msg, kind = 'ok') {
@@ -99,8 +144,7 @@
 
   async function api(url, opts = {}) {
     const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
-    if (state.token) headers.Authorization = `Bearer ${state.token}`;
-    const res = await fetch(url, { ...opts, headers });
+    const res = await fetch(url, { ...opts, headers, credentials: 'same-origin' });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const err = new Error(data.error || `HTTP ${res.status}`);
@@ -119,7 +163,6 @@
 
   function connectSSE() {
     if (state.sse) { state.sse.close(); state.sse = null; }
-    if (state.token) document.cookie = `bmg_token=${encodeURIComponent(state.token)}; path=/; SameSite=Lax`;
     try {
       const es = new EventSource('/api/guest/events');
       state.sse = es;
@@ -137,6 +180,16 @@
         const b = await api('/api/guest/bootstrap');
         state.recommendations = b.recommendations || state.recommendations;
         if (state.tab === 'home' || state.tab === 'menu') renderView();
+      });
+      es.addEventListener('floor_updated', async (e) => {
+        const d = JSON.parse(e.data || '{}');
+        if (typeof d.floorRotation === 'number' && state.config) {
+          state.config.floorRotation = d.floorRotation;
+        }
+        if (state.tab === 'booking') {
+          await loadTables();
+          renderView();
+        }
       });
       es.addEventListener('chat_reply', async () => {
         toast(t('chatNewReply'));
@@ -159,6 +212,7 @@
   }
 
   async function bootstrap() {
+    localStorage.removeItem('bmg_guest_token');
     applyLangMeta();
     const data = await api('/api/guest/bootstrap');
     state.venue = data.venue || state.venue;
@@ -183,6 +237,7 @@
     connectSSE();
     renderChrome();
     renderView();
+    hideSplash();
   }
 
   function startHeroRotation() {
@@ -196,7 +251,22 @@
 
   function renderChrome() {
     applyLangMeta();
+    const gated = needsAuthGate();
+    const header = document.getElementById('guest-header');
+    const bnavEl = document.getElementById('guest-bottom-nav');
+    const algBanner = document.getElementById('allergy-banner');
     const out = document.getElementById('outage-banner');
+    const fab = document.getElementById('cart-fab');
+    document.body.classList.toggle('auth-gate-active', gated);
+    if (header) header.style.display = gated ? 'none' : '';
+    if (bnavEl) bnavEl.style.display = gated ? 'none' : '';
+    if (algBanner) algBanner.style.display = gated ? 'none' : '';
+    if (gated) {
+      if (out) out.style.display = 'none';
+      if (fab) fab.style.display = 'none';
+      return;
+    }
+
     if (state.config?.outageMode) {
       out.style.display = 'flex';
       out.innerHTML = `<span>${esc(t('outageBanner'))}</span>`;
@@ -243,7 +313,6 @@
       document.querySelectorAll('[data-gm]').forEach((b) => { b.onclick = () => { closeModal(); switchTab(b.dataset.gm); }; });
     };
 
-    const fab = document.getElementById('cart-fab');
     if (cartCount > 0 && state.tab !== 'cart') {
       const sum = state.cart.reduce((s, c) => s + c.price * c.qty, 0);
       fab.style.display = 'inline-flex';
@@ -269,11 +338,14 @@
   async function loadTables() {
     const f = state.bookingForm;
     const qs = new URLSearchParams({ date: f.date, time: f.time, duration: String(state.config?.slotDurationMinutes || 120), holderToken: state.holderToken });
-    state.tables = (await api(`/api/guest/tables?${qs}`)).tables || [];
+    const res = await api(`/api/guest/tables?${qs}`);
+    state.tables = res.tables || [];
+    state.floorZones = res.zones || [];
   }
 
   function renderView() {
     const root = document.getElementById('guest-view');
+    if (needsAuthGate()) return renderAuthGate(root);
     if (state.tab === 'home') return renderHome(root);
     if (state.tab === 'menu') return renderMenu(root);
     if (state.tab === 'booking') return renderBooking(root);
@@ -329,7 +401,7 @@
           <div class="grid-4">
             ${rec.items.map((it) => `
               <div class="menu-card ${it.unavailable ? 'stoplist' : ''}">
-                ${it.image ? `<img class="menu-img" style="aspect-ratio:4/3" src="${esc(it.image)}" alt="${esc(it.name)}" loading="lazy" onerror="this.style.display='none'">` : ''}
+                ${it.image ? `<img class="menu-img" style="aspect-ratio:4/3" src="${esc(it.image)}" alt="${esc(it.name)}" loading="lazy">` : ''}
                 <div class="menu-title">${esc(it.name)}</div>
                 <div class="row-between" style="margin-top:auto">
                   <span class="menu-price">${money(it.price)}</span>
@@ -345,7 +417,7 @@
           <div class="grid-cards">
             ${state.popularItems.map((m) => `
               <div class="menu-card">
-                ${m.image ? `<img class="menu-img" src="${esc(m.image)}" alt="${esc(m.name)}" loading="lazy" onerror="this.style.display='none'">` : `<div class="menu-img">${esc(catName(m.categoryId, m.categoryName))}</div>`}
+                ${m.image ? `<img class="menu-img" src="${esc(m.image)}" alt="${esc(m.name)}" loading="lazy">` : `<div class="menu-img">${esc(catName(m.categoryId, m.categoryName))}</div>`}
                 <div class="menu-title">${esc(m.name)}</div>
                 <div class="row-between" style="margin-top:auto">
                   <span class="menu-price">${money(m.price)}</span>
@@ -361,6 +433,18 @@
     root.querySelector('#qa-book').onclick = () => switchTab('booking');
     root.querySelector('#qa-chat').onclick = () => switchTab('chat');
     root.querySelectorAll('[data-hi]').forEach((b) => { b.onclick = () => { state.heroIdx = Number(b.dataset.hi); renderHome(root); }; });
+    root.querySelectorAll('img.menu-img').forEach((img) => {
+      img.addEventListener('error', () => {
+        if (img.dataset.fb) {
+          const div = document.createElement('div');
+          div.className = 'menu-img';
+          div.textContent = img.dataset.fb;
+          img.replaceWith(div);
+        } else {
+          img.style.display = 'none';
+        }
+      });
+    });
     root.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => addToCart(b.dataset.add); });
   }
 
@@ -386,7 +470,7 @@
         <div class="grid-cards">
           ${filtered.map((m) => `
             <div class="menu-card ${m.stopList ? 'stoplist' : ''}">
-              ${m.image ? `<img class="menu-img" loading="lazy" src="${esc(m.image)}" alt="${esc(m.name)}" onerror="this.outerHTML='<div class=\\'menu-img\\'>${esc(catName(m.categoryId, m.categoryName))}</div>'">` : `<div class="menu-img">${esc(catName(m.categoryId, m.categoryName))}</div>`}
+              ${m.image ? `<img class="menu-img" loading="lazy" src="${esc(m.image)}" alt="${esc(m.name)}" data-fb="${esc(catName(m.categoryId, m.categoryName))}">` : `<div class="menu-img">${esc(catName(m.categoryId, m.categoryName))}</div>`}
               <div class="menu-meta">
                 <span class="badge badge-neutral">${esc(deptLabel(m.department))}</span>
                 ${m.ageRestricted ? `<span class="badge badge-warn">18+</span>` : ''}
@@ -412,6 +496,18 @@
     };
     const ageBtn = root.querySelector('#btn-age18'); if (ageBtn) ageBtn.onclick = confirmAge18;
     root.querySelectorAll('#cat-chips button').forEach((b) => { b.onclick = () => { state.selectedCat = b.dataset.cat; renderMenu(root); }; });
+    root.querySelectorAll('img.menu-img').forEach((img) => {
+      img.addEventListener('error', () => {
+        if (img.dataset.fb) {
+          const div = document.createElement('div');
+          div.className = 'menu-img';
+          div.textContent = img.dataset.fb;
+          img.replaceWith(div);
+        } else {
+          img.style.display = 'none';
+        }
+      });
+    });
     root.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => addToCart(b.dataset.add); });
     root.querySelectorAll('[data-info]').forEach((b) => { b.onclick = () => openItemModal(b.dataset.info); });
   }
@@ -459,37 +555,92 @@
     } catch { /* ignore */ }
   }
 
+  function readGuestFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file) return reject(new Error('File error'));
+      if (file.size > 3 * 1024 * 1024 && !file.type.startsWith('image/')) return reject(new Error('Max 3 MB'));
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Read error'));
+      reader.onload = () => {
+        if (file.type.startsWith('image/') && file.size > 400 * 1024) {
+          const img = new Image();
+          img.onerror = () => resolve({ name: file.name, mime: file.type, size: file.size, kind: 'image', dataUrl: reader.result });
+          img.onload = () => {
+            const max = 1200;
+            let w = img.width, h = img.height;
+            if (w > max || h > max) { const sc = Math.min(max / w, max / h); w = Math.round(w * sc); h = Math.round(h * sc); }
+            const c = document.createElement('canvas'); c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            const url = c.toDataURL('image/jpeg', 0.82);
+            resolve({ name: file.name.replace(/\.[^.]+$/, '') + '.jpg', mime: 'image/jpeg', size: Math.round(url.length * 0.75), kind: 'image', dataUrl: url });
+          };
+          img.src = reader.result;
+          return;
+        }
+        resolve({ name: file.name, mime: file.type || 'application/octet-stream', size: file.size, kind: file.type.startsWith('image/') ? 'image' : 'file', dataUrl: reader.result });
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderGuestAtts(atts) {
+    if (!Array.isArray(atts) || !atts.length) return '';
+    return `<div class="chat-att-list">${atts.map((a) => (
+      a.kind === 'image' && a.dataUrl
+        ? `<img class="chat-att-img" src="${esc(a.dataUrl)}" alt="${esc(a.name)}" data-gz="${esc(a.dataUrl)}" data-gzn="${esc(a.name)}">`
+        : (a.dataUrl ? `<a class="chat-att-file" href="${esc(a.dataUrl)}" download="${esc(a.name)}">${ico('file')} ${esc(a.name)}</a>` : '')
+    )).join('')}</div>`;
+  }
+
   function renderGuestChat(root) {
+    const pending = state.chatPendingAtts || [];
     root.innerHTML = `
-      <div class="chat-pane" style="max-width:780px;margin:0 auto">
+      <div class="chat-pane" style="max-width:780px;margin:0 auto;height:calc(100vh - 180px);min-height:420px">
         <div class="chat-pane-head">
           <div><strong>${esc(t('chatHeaderTitle', { venue: state.venue.name }))}</strong><div class="small muted">${esc(t('chatHeaderSub', { phone: state.venue.phone || '' }))}</div></div>
           <span class="badge badge-ok">${esc(t('chatOnline'))}</span>
         </div>
         <div class="chat-messages" id="gc-msgs">
-          ${state.chatMessages.map((m) => `
-            <div class="bubble ${m.sender === 'guest' ? 'mine' : ''}">
-              <div class="bubble-meta">${esc(m.senderName)} · ${fmtTime(m.at)}</div>
-              <div>${esc(m.text)}</div>
-            </div>`).join('') || `<div class="muted small" style="margin:auto;text-align:center">${esc(t('chatEmpty'))}</div>`}
+          ${state.chatMessages.map((m) => `<div class="bubble ${m.sender === 'guest' ? 'mine' : ''}"><div class="bubble-meta">${esc(m.senderName)} · ${fmtTime(m.at)}</div>${m.text ? `<div class="bubble-text">${esc(m.text)}</div>` : ''}${renderGuestAtts(m.attachments)}</div>`).join('') || `<div class="muted small" style="margin:auto;text-align:center">${esc(t('chatEmpty'))}</div>`}
         </div>
+        ${pending.length ? `<div class="chat-pending-atts">${pending.map((a, i) => `<div class="pending-chip"><span>${a.kind === 'image' ? '🖼' : '📎'} ${esc(a.name)}</span><button type="button" data-grm="${i}">✕</button></div>`).join('')}</div>` : ''}
         <form class="chat-composer" id="gc-form">
+          <label class="btn btn-sm chat-attach-btn" title="Attach file">
+            ${ico('paperclip')}
+            <input type="file" id="gc-file" multiple accept="image/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.zip" style="display:none">
+          </label>
           <input id="gc-inp" class="input" placeholder="${esc(t('chatPlaceholder'))}" autocomplete="off">
           <button class="btn btn-primary" type="submit" aria-label="Send">${ico('send')}</button>
         </form>
       </div>`;
     const box = root.querySelector('#gc-msgs');
     if (box) box.scrollTop = box.scrollHeight;
+    root.querySelectorAll('[data-gz]').forEach((img) => {
+      img.onclick = () => {
+        openModal(`<div class="row-between mb-2"><strong>${esc(img.dataset.gzn)}</strong><button class="btn btn-sm" id="gz-c">✕</button></div><img src="${esc(img.dataset.gz)}" style="width:100%;max-height:72vh;object-fit:contain;border-radius:10px">`);
+        const gc = document.getElementById('gz-c'); if (gc) gc.onclick = closeModal;
+      };
+    });
+    root.querySelectorAll('[data-grm]').forEach((b) => { b.onclick = () => { state.chatPendingAtts.splice(Number(b.dataset.grm), 1); renderGuestChat(root); }; });
+    const fInp = root.querySelector('#gc-file');
+    if (fInp) fInp.onchange = async (e) => {
+      for (const f of Array.from(e.target.files || []).slice(0, 5)) {
+        try { state.chatPendingAtts.push(await readGuestFile(f)); } catch (err) { toast(err.message, 'error'); }
+      }
+      renderGuestChat(root);
+    };
     root.querySelector('#gc-form').onsubmit = async (e) => {
       e.preventDefault();
       const inp = root.querySelector('#gc-inp');
       const text = inp.value.trim();
-      if (!text) return;
+      const attachments = state.chatPendingAtts.slice();
+      if (!text && !attachments.length) return;
       try {
-        const r = await api('/api/guest/chat', { method: 'POST', body: JSON.stringify({ text, threadId: state.chatThreadId, guestName: state.guest?.name || 'Гость' }) });
+        const r = await api('/api/guest/chat', { method: 'POST', body: JSON.stringify({ text, attachments, threadId: state.chatThreadId, guestName: state.guest?.name || 'Гость' }) });
         state.chatThreadId = r.thread.id;
         localStorage.setItem('bmg_guest_thread', r.thread.id);
         state.chatMessages = r.thread.messages || [];
+        state.chatPendingAtts = [];
         inp.value = '';
         renderGuestChat(root);
       } catch (err) { toast(err.message, 'error'); }
@@ -498,13 +649,28 @@
 
   function renderBooking(root) {
     const f = state.bookingForm;
+    const hallRot = Number(state.config?.floorRotation || 0) || 0;
+    const isSideways = hallRot === 90 || hallRot === 270;
+    const vbW = isSideways ? 460 : 680;
+    const vbH = isSideways ? 700 : 436;
+    const hallTx = hallRot === 90 ? 'translate(448,10) rotate(90)'
+      : hallRot === 180 ? 'translate(680,436) rotate(180)'
+      : hallRot === 270 ? 'translate(12,690) rotate(270)'
+      : '';
+    const bf = window.BMG_FLOOR;
+    const zonesSvg = bf ? bf.drawZones(state.floorZones || []) : '';
     const svgTables = state.tables.map((tb) => {
       const avail = tb.availability === 'available';
       const selected = f.tableId === tb.id;
       const fill = selected ? 'var(--accent)' : (avail ? 'rgba(74,222,128,0.20)' : 'rgba(248,113,113,0.20)');
       const stroke = selected ? '#fff' : (avail ? '#4ade80' : '#f87171');
       const ink = selected ? 'var(--accent-ink)' : 'var(--text)';
-      return `<g class="floor-table" data-tid="${tb.id}" data-num="${esc(tb.number)}" data-avail="${avail}"><rect x="${tb.x}" y="${tb.y}" width="${tb.w}" height="${tb.h}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="${selected ? 3 : 2}"/><text x="${tb.x + tb.w / 2}" y="${tb.y + tb.h / 2 - 4}" text-anchor="middle" fill="${ink}" font-family="Segoe UI,system-ui,sans-serif" font-weight="700" font-size="14">№${esc(tb.number)}</text><text x="${tb.x + tb.w / 2}" y="${tb.y + tb.h / 2 + 12}" text-anchor="middle" fill="${ink}" font-family="Segoe UI,system-ui,sans-serif" font-size="10">${esc(t('bookSeatCount', { n: tb.capacity }))}</text></g>`;
+      const tRot = Number(tb.rotation || 0);
+      const undoText = -((hallRot + tRot) % 360);
+      const bodySvg = bf
+        ? bf.drawChairs(tb, stroke) + bf.drawTableBody(tb, { fill, stroke, strokeWidth: selected ? 3 : 2 })
+        : `<rect width="${tb.w}" height="${tb.h}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="${selected ? 3 : 2}"/>`;
+      return `<g class="floor-table" data-tid="${tb.id}" data-num="${esc(tb.number)}" data-avail="${avail}" transform="translate(${tb.x},${tb.y})${tRot ? ` rotate(${tRot} ${tb.w / 2} ${tb.h / 2})` : ''}">${bodySvg}<g ${undoText ? `transform="rotate(${undoText} ${tb.w / 2} ${tb.h / 2})"` : ''}><text x="${tb.w / 2}" y="${tb.h / 2 - 4}" text-anchor="middle" fill="${ink}" font-family="Segoe UI,system-ui,sans-serif" font-weight="700" font-size="14">№${esc(tb.number)}</text><text x="${tb.w / 2}" y="${tb.h / 2 + 12}" text-anchor="middle" fill="${ink}" font-family="Segoe UI,system-ui,sans-serif" font-size="10">${esc(t('bookSeatCount', { n: tb.capacity }))}</text></g></g>`;
     }).join('');
     root.innerHTML = `
       ${state.lastBookingResult ? `<div class="banner banner-ok"><div><strong>${esc(t('bookingCreated', { code: state.lastBookingResult.booking.code }))}</strong><br>${esc(t('bookingCodeLabel'))}: <strong style="font-size:18px">${esc(state.lastBookingResult.booking.code)}</strong> · ${esc(t('bookingTableLabel', { n: state.lastBookingResult.booking.tableNumber }))} · ${esc(t('venuePhoneLabel'))}: ${esc(state.venue.phone || '')}</div></div>` : ''}
@@ -517,15 +683,14 @@
             <div class="field"><label>${esc(t('bookGuests'))}</label><input id="bf-count" type="number" min="1" max="20" class="input" value="${esc(f.guestsCount)}"></div>
           </div>
           <div class="row mb-2"><button class="btn btn-sm" id="btn-ref-t">${esc(t('refresh'))}</button><span class="badge badge-ok">${esc(t('available'))}</span><span class="badge badge-danger">${esc(t('busy'))}</span></div>
-          <div class="floor-wrap"><svg class="floor-svg" viewBox="0 0 680 400">${svgTables}</svg></div>
+          <div class="floor-wrap"><svg class="floor-svg" viewBox="0 0 ${vbW} ${vbH}" style="width:100%;height:auto;max-height:${isSideways ? '520px' : '440px'};display:block;margin:0 auto"><g ${hallTx ? `transform="${hallTx}"` : ''}>${zonesSvg}${svgTables}</g></svg></div>
           ${f.tableId ? `<div class="row-between mt-2"><span><strong>${esc(t('selectedTable', { n: f.tableNumber }))}</strong></span><button class="btn btn-sm btn-primary" id="btn-hold">${esc(t('holdTableBtn', { m: state.config?.holdMinutes || 7 }))}</button></div>` : ''}
         </div>
         <div class="card">
           <h2>${esc(t('bookStep2'))}</h2>
           ${state.guest ? `<div class="banner banner-info small">${esc(t('loggedInAs', { name: state.guest.name, phone: state.guest.phone }))}</div>` : `
             <div class="field"><label>${esc(t('fieldName'))}</label><input id="bf-name" class="input" value="${esc(f.guestName)}"></div>
-            <div class="field"><label>${esc(t('fieldPhoneSms'))}</label><div class="row" style="flex-wrap:nowrap"><input id="bf-phone" class="input" style="flex:1" value="${esc(f.phone)}" placeholder="+994501234567"><button class="btn btn-sm" id="btn-send-sms">${esc(t('sendSmsBtn'))}</button></div></div>
-            <div class="field"><label>${esc(t('fieldSmsCode'))}</label><div class="row" style="flex-wrap:nowrap"><input id="bf-code" class="input" style="flex:1" value="${esc(f.smsCode)}"><button class="btn btn-sm" id="btn-verify-sms">${esc(t('verifyBtn'))}</button></div>${f.phoneVerified ? `<span class="badge badge-ok mt-1">${esc(t('phoneVerified'))}</span>` : ''}</div>`}
+            <div class="field"><label>${esc(t('fieldPhone'))}</label><input id="bf-phone" class="input" value="${esc(f.phone)}" placeholder="+994501234567"></div>`}
           <div class="field"><label>${esc(t('fieldGrace'))}</label><input id="bf-grace" type="number" class="input" value="${esc(f.gracePeriodMinutes)}"></div>
           <div class="field"><label>${esc(t('fieldNotes'))}</label><textarea id="bf-notes" class="input" placeholder="${esc(t('notesPlaceholder'))}">${esc(f.notes)}</textarea></div>
           ${state.cart.length ? `<label class="row small mb-2"><input type="checkbox" id="bf-att" ${f.attachCart ? 'checked' : ''}> <span>${esc(t('attachCartPreorder', { n: state.cart.length }))}</span></label>` : ''}
@@ -553,12 +718,9 @@
     const att = root.querySelector('#bf-att'); if (att) att.onchange = (e) => { f.attachCart = e.target.checked; };
     const nm = root.querySelector('#bf-name'); if (nm) nm.oninput = (e) => { f.guestName = e.target.value; };
     const ph = root.querySelector('#bf-phone'); if (ph) ph.oninput = (e) => { f.phone = e.target.value; };
-    const cd = root.querySelector('#bf-code'); if (cd) cd.oninput = (e) => { f.smsCode = e.target.value; };
     root.querySelector('#btn-ref-t').onclick = async () => { await loadTables(); renderBooking(root); };
     root.querySelectorAll('.floor-table').forEach((g) => { g.onclick = () => { if (g.dataset.avail !== 'true') return toast(t('tableBusyWarn'), 'warn'); f.tableId = g.dataset.tid; f.tableNumber = g.dataset.num; renderBooking(root); }; });
     const h = root.querySelector('#btn-hold'); if (h) h.onclick = async () => { try { await api('/api/guest/holds', { method: 'POST', body: JSON.stringify({ tableId: f.tableId, date: f.date, time: f.time, holderToken: state.holderToken }) }); toast(t('holdSuccess')); } catch (err) { toast(err.message, 'error'); } };
-    const ss = root.querySelector('#btn-send-sms'); if (ss) ss.onclick = async () => { try { const r = await api('/api/guest/sms/send', { method: 'POST', body: JSON.stringify({ phone: f.phone }) }); f.smsCode = r.demoCode; toast(t('smsDemoCode', { code: r.demoCode })); renderBooking(root); } catch (err) { toast(err.message, 'error'); } };
-    const vs = root.querySelector('#btn-verify-sms'); if (vs) vs.onclick = async () => { try { await api('/api/guest/sms/verify', { method: 'POST', body: JSON.stringify({ phone: f.phone, code: f.smsCode }) }); f.phoneVerified = true; toast(t('phoneVerified')); renderBooking(root); } catch (err) { toast(err.message, 'error'); } };
     root.querySelector('#btn-sub-b').onclick = async () => {
       try {
         const r = await api('/api/guest/bookings', { method: 'POST', body: JSON.stringify({ tableId: f.tableId, date: f.date, time: f.time, guestsCount: f.guestsCount, gracePeriodMinutes: f.gracePeriodMinutes, notes: f.notes, holderToken: state.holderToken, guestName: state.guest?.name || f.guestName, phone: state.guest?.phone || f.phone, preorderItems: f.attachCart ? state.cart : [], age18Confirmed: state.age18Confirmed }) });
@@ -675,27 +837,110 @@
     root.innerHTML = `<div class="card"><h2>${esc(t('publicReviewsTitle'))}</h2><p class="small muted">${esc(t('publicReviewsSub'))}</p><div class="grid-4 mt-2 mb-2">${['kitchen', 'bar', 'hookah', 'service'].map((d) => `<div class="kpi-pro"><div class="k-lbl">${esc(deptLabel(d))}</div><div class="k-val">${pr.averages?.[d] ?? '—'} ★</div></div>`).join('')}</div>${(pr.reviews || []).map((r) => `<div class="card" style="padding:12px;margin-bottom:8px;background:var(--surface-2)"><strong>${esc(r.displayName)}</strong><p class="mt-1">${esc(r.comment)}</p>${r.venueReply ? `<div class="banner banner-info small" style="margin:0"><strong>${esc(t('venueReplyLabel'))}:</strong> ${esc(r.venueReply)}</div>` : ''}</div>`).join('') || `<div class="muted small">${esc(t('noReviews'))}</div>`}</div>`;
   }
 
+  function renderAuthGate(root) {
+    const isReg = state.authGateMode !== 'login';
+    root.innerHTML = `
+      <div class="auth-gate-shell">
+        <div class="auth-gate-card">
+          <div class="auth-gate-top">
+            <div class="auth-brand-row">
+              <div class="bmg-logo-circle" style="width:54px;height:54px"><img src="/img/bmg-logo.jpg" alt="Be My Guest"></div>
+              <div>
+                <div class="auth-badge">${esc(t('authWelcomeBadge'))}</div>
+                <h2 class="auth-title">${esc(state.venue.name || t('authWelcomeTitle'))}</h2>
+              </div>
+            </div>
+            <div class="lang-flags" id="gate-lang-flags" role="group" aria-label="Language"></div>
+          </div>
+          <p class="auth-sub">${esc(t('authWelcomeSub'))}</p>
+
+          <div class="auth-mode-tabs" role="tablist">
+            <button type="button" class="auth-mode-btn ${isReg ? 'active' : ''}" data-amode="register">${esc(t('authTabRegister'))}</button>
+            <button type="button" class="auth-mode-btn ${!isReg ? 'active' : ''}" data-amode="login">${esc(t('authTabLogin'))}</button>
+          </div>
+
+          ${isReg ? `
+            <div class="auth-form">
+              <div class="field"><label>${esc(t('fieldName'))}</label><input id="g-rn" class="input" autocomplete="name" placeholder="Aysel M." value="${esc(state.authForm.name)}"></div>
+              <div class="field"><label>${esc(t('fieldPhone'))}</label><input id="g-rp" class="input" autocomplete="tel" placeholder="+994551112233" value="${esc(state.authForm.phone)}"></div>
+              <div class="field"><label>${esc(t('fieldPassword'))}</label><input id="g-rpw" type="password" class="input" autocomplete="new-password" placeholder="Минимум 6 символов" value="${esc(state.authForm.password)}"></div>
+              <label class="row small mb-2" style="align-items:flex-start;gap:8px;cursor:pointer">
+                <input type="checkbox" id="g-rcn" style="margin-top:3px" ${state.authForm.consentPD ? 'checked' : ''}>
+                <span>${esc(t('consentPD'))}</span>
+              </label>
+              <button type="button" class="btn btn-primary" style="width:100%;min-height:46px" id="g-rg">${esc(t('registerBtn'))}</button>
+            </div>
+          ` : `
+            <div class="auth-form">
+              <div class="field"><label>${esc(t('fieldPhone'))}</label><input id="g-lp" class="input" autocomplete="tel" placeholder="+99450..." value="${esc(state.loginForm.phone)}"></div>
+              <div class="field"><label>${esc(t('fieldPassword'))}</label><input id="g-lpw" type="password" class="input" autocomplete="current-password" placeholder="••••••" value="${esc(state.loginForm.password)}"></div>
+              <button type="button" class="btn btn-primary" style="width:100%;min-height:46px" id="g-li">${esc(t('loginBtn'))}</button>
+              <p class="small muted mt-2" style="margin-bottom:0;text-align:center">Забыли пароль? Администратор зала может выдать временный пароль в CRM.</p>
+            </div>
+          `}
+
+          <div class="auth-gate-foot" style="justify-content:flex-end">
+            <a href="/crm" class="staff-portal-btn" title="${esc(t('staffPortalTitle'))}" aria-label="${esc(t('staffPortalAria'))}">${ico('staffPortal', 'ico staff-ico')}</a>
+          </div>
+        </div>
+      </div>
+    `;
+    renderFlagButtons('gate-lang-flags');
+    root.querySelectorAll('[data-amode]').forEach((b) => {
+      b.onclick = () => { state.authGateMode = b.dataset.amode; renderAuthGate(root); };
+    });
+    const rg = root.querySelector('#g-rg');
+    const rnEl = root.querySelector('#g-rn'); if (rnEl) rnEl.oninput = (e) => { state.authForm.name = e.target.value; };
+    const rpEl = root.querySelector('#g-rp'); if (rpEl) rpEl.oninput = (e) => { state.authForm.phone = e.target.value; };
+    const rpwEl = root.querySelector('#g-rpw'); if (rpwEl) rpwEl.oninput = (e) => { state.authForm.password = e.target.value; };
+    const rcnEl = root.querySelector('#g-rcn'); if (rcnEl) rcnEl.onchange = (e) => { state.authForm.consentPD = e.target.checked; };
+    const lpEl = root.querySelector('#g-lp'); if (lpEl) lpEl.oninput = (e) => { state.loginForm.phone = e.target.value; };
+    const lpwEl = root.querySelector('#g-lpw'); if (lpwEl) lpwEl.oninput = (e) => { state.loginForm.password = e.target.value; };
+    if (rg) rg.onclick = async () => {
+      try {
+        const r = await api('/api/guest/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: document.getElementById('g-rn').value,
+            phone: document.getElementById('g-rp').value,
+            password: document.getElementById('g-rpw').value,
+            consentPD: document.getElementById('g-rcn').checked,
+          }),
+        });
+        state.guest = r.guest;
+        state.authForm = { name: '', phone: '', password: '', consentPD: false };
+        connectSSE(); toast(t('accountCreated'));
+        state.tab = 'home'; renderChrome(); renderView();
+      } catch (err) { toast(err.message, 'error'); }
+    };
+    const li = root.querySelector('#g-li');
+    if (li) li.onclick = async () => {
+      try {
+        const r = await api('/api/guest/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ phone: document.getElementById('g-lp').value, password: document.getElementById('g-lpw').value }),
+        });
+        state.guest = r.guest;
+        connectSSE(); toast(t('welcomeToast', { name: r.guest.name }));
+        state.tab = 'home'; renderChrome(); renderView();
+      } catch (err) { toast(err.message, 'error'); }
+    };
+  }
+
   function renderAccount(root) {
     if (state.guest) {
       root.innerHTML = `<div class="card" style="max-width:520px"><h2>${esc(t('profileTitle'))}: ${esc(state.guest.name)}</h2><div class="muted small">${esc(state.guest.phone)}</div><div class="row mt-2"><button class="btn" id="lo">${esc(t('logoutBtn'))}</button><button class="btn btn-danger" id="dl">${esc(t('deleteAccountBtn'))}</button></div></div>`;
-      root.querySelector('#lo').onclick = async () => { await api('/api/guest/auth/logout', { method: 'POST' }).catch(() => {}); state.token = ''; state.guest = null; localStorage.removeItem('bmg_guest_token'); renderChrome(); renderAccount(root); };
-      root.querySelector('#dl').onclick = async () => { if (!confirm(t('deleteAccountConfirm'))) return; await api('/api/guest/profile', { method: 'DELETE' }); state.token = ''; state.guest = null; localStorage.removeItem('bmg_guest_token'); toast(t('accountDeleted')); renderChrome(); renderAccount(root); };
+      root.querySelector('#lo').onclick = async () => { await api('/api/guest/auth/logout', { method: 'POST' }).catch(() => {}); state.guest = null; renderChrome(); renderAccount(root); };
+      root.querySelector('#dl').onclick = async () => { if (!confirm(t('deleteAccountConfirm'))) return; await api('/api/guest/profile', { method: 'DELETE' }); state.guest = null; toast(t('accountDeleted')); renderChrome(); renderAccount(root); };
       return;
     }
-    root.innerHTML = `<div class="grid-2"><div class="card"><h2>${esc(t('loginTitle'))}</h2><p class="small muted">${esc(t('loginDemo'))}</p><div class="field"><label>${esc(t('fieldPhone'))}</label><input id="lp" class="input" value="+994501234567"></div><div class="field"><label>${esc(t('fieldPassword'))}</label><input id="lpw" type="password" class="input" value="guest123"></div><button class="btn btn-primary" style="width:100%" id="li">${esc(t('loginBtn'))}</button></div><div class="card"><h2>${esc(t('registerTitle'))}</h2><div class="field"><label>${esc(t('fieldName'))}</label><input id="rn" class="input"></div><div class="field"><label>${esc(t('fieldPhoneSms'))}</label><div class="row" style="flex-wrap:nowrap"><input id="rp" class="input" style="flex:1" placeholder="+994551112233"><button class="btn btn-sm" id="rs">${esc(t('sendSmsBtn'))}</button></div></div><div class="field"><label>${esc(t('fieldSmsCode'))}</label><div class="row" style="flex-wrap:nowrap"><input id="rc" class="input" style="flex:1"><button class="btn btn-sm" id="rv">${esc(t('ok'))}</button></div></div><div class="field"><label>${esc(t('fieldPassword'))}</label><input id="rpw" type="password" class="input"></div><label class="row small mb-2"><input type="checkbox" id="rcn"> <span>${esc(t('consentPD'))}</span></label><button class="btn btn-primary" style="width:100%" id="rg">${esc(t('registerBtn'))}</button></div></div>`;
-    root.querySelector('#li').onclick = async () => { try { const r = await api('/api/guest/auth/login', { method: 'POST', body: JSON.stringify({ phone: document.getElementById('lp').value, password: document.getElementById('lpw').value }) }); state.token = r.token; state.guest = r.guest; localStorage.setItem('bmg_guest_token', r.token); connectSSE(); toast(t('welcomeToast', { name: r.guest.name })); switchTab('home'); } catch (err) { toast(err.message, 'error'); } };
-    root.querySelector('#rs').onclick = async () => { try { const r = await api('/api/guest/sms/send', { method: 'POST', body: JSON.stringify({ phone: document.getElementById('rp').value }) }); document.getElementById('rc').value = r.demoCode; toast(t('smsDemoCode', { code: r.demoCode })); } catch (err) { toast(err.message, 'error'); } };
-    root.querySelector('#rv').onclick = async () => { try { await api('/api/guest/sms/verify', { method: 'POST', body: JSON.stringify({ phone: document.getElementById('rp').value, code: document.getElementById('rc').value }) }); toast(t('phoneVerified')); } catch (err) { toast(err.message, 'error'); } };
-    root.querySelector('#rg').onclick = async () => { try { const r = await api('/api/guest/auth/register', { method: 'POST', body: JSON.stringify({ name: document.getElementById('rn').value, phone: document.getElementById('rp').value, password: document.getElementById('rpw').value, consentPD: document.getElementById('rcn').checked }) }); state.token = r.token; state.guest = r.guest; localStorage.setItem('bmg_guest_token', r.token); connectSSE(); toast(t('accountCreated')); switchTab('home'); } catch (err) { toast(err.message, 'error'); } };
+    root.innerHTML = `<div class="grid-2"><div class="card"><h2>${esc(t('loginTitle'))}</h2><div class="field"><label>${esc(t('fieldPhone'))}</label><input id="lp" class="input" placeholder="+99450..."></div><div class="field"><label>${esc(t('fieldPassword'))}</label><input id="lpw" type="password" class="input" placeholder="••••••"></div><button class="btn btn-primary" style="width:100%" id="li">${esc(t('loginBtn'))}</button></div><div class="card"><h2>${esc(t('registerTitle'))}</h2><div class="field"><label>${esc(t('fieldName'))}</label><input id="rn" class="input"></div><div class="field"><label>${esc(t('fieldPhone'))}</label><input id="rp" class="input" placeholder="+99455..."></div><div class="field"><label>${esc(t('fieldPassword'))}</label><input id="rpw" type="password" class="input"></div><label class="row small mb-2"><input type="checkbox" id="rcn"> <span>${esc(t('consentPD'))}</span></label><button class="btn btn-primary" style="width:100%" id="rg">${esc(t('registerBtn'))}</button></div></div>`;
+    root.querySelector('#li').onclick = async () => { try { const r = await api('/api/guest/auth/login', { method: 'POST', body: JSON.stringify({ phone: document.getElementById('lp').value, password: document.getElementById('lpw').value }) }); state.guest = r.guest; connectSSE(); toast(t('welcomeToast', { name: r.guest.name })); switchTab('home'); } catch (err) { toast(err.message, 'error'); } };
+    root.querySelector('#rg').onclick = async () => { try { const r = await api('/api/guest/auth/register', { method: 'POST', body: JSON.stringify({ name: document.getElementById('rn').value, phone: document.getElementById('rp').value, password: document.getElementById('rpw').value, consentPD: document.getElementById('rcn').checked }) }); state.guest = r.guest; connectSSE(); toast(t('accountCreated')); switchTab('home'); } catch (err) { toast(err.message, 'error'); } };
   }
 
-  document.getElementById('lang-select').onchange = (e) => {
-    state.lang = e.target.value;
-    localStorage.setItem('bmg_lang', state.lang);
-    applyLangMeta();
-    renderChrome();
-    renderView();
-  };
-
-  bootstrap().catch((err) => { document.getElementById('guest-view').innerHTML = `<div class="banner banner-danger">${esc(t('loadError'))}: ${esc(err.message)}</div>`; });
+  bootstrap().catch((err) => {
+    hideSplash();
+    document.getElementById('guest-view').innerHTML = `<div class="banner banner-danger">${esc(t('loadError'))}: ${esc(err.message)}</div>`;
+  });
 })();

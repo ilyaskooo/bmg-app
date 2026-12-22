@@ -22,6 +22,12 @@ const DEFAULT_SETTINGS = {
   language: 'ru', // ru | az | en
   currency: '₼',
   timezone: 'Asia/Baku',
+  businessDayStart: '06:00', // 01:30 Saturday belongs to Friday business day
+  revenueAttribution: 'by_close', // by_close | by_open | unassigned
+  lateToleranceMinutes: 5, // T&A late arrival grace tolerance
+  vipThresholdAzn: 250,
+  inactiveDays: 30,
+  taxMode: 'excluded', // excluded | included (agreed with accountant)
   slotDurationMinutes: 120,
   holdMinutes: 7, // 5-10 min lock during booking
   gracePeriodMinutes: 15, // late arrival grace period
@@ -40,6 +46,7 @@ const DEFAULT_SETTINGS = {
   outageMode: false, // C-16 simulated outage / paper fallback
   outageStartedAt: null,
   ageRestrictionEnabled: true, // 18+ for hookah/alcohol
+  floorRotation: 0, // 0 | 90 | 180 | 270 hall orientation synced to Guest & CRM
   depositPolicyNote: 'Онлайн-оплата отсутствует. При необходимости депозит подтверждается администратором офлайн.',
 };
 
@@ -119,27 +126,29 @@ const ALL_PERMISSIONS = [
   'guests.view',
   'guests.manage',
   'analytics.view',
+  'shifts.manage',
+  'finance.export',
 ];
 
 const DEFAULT_ROLES = [
   {
     id: 'owner',
     name: 'Владелец',
-    requires2FA: true,
+    requires2FA: false,
     isSystem: true,
     permissions: [...ALL_PERMISSIONS],
   },
   {
     id: 'sysadmin',
     name: 'Системный администратор',
-    requires2FA: true,
+    requires2FA: false,
     isSystem: false,
     permissions: ['dashboard.view', 'roles.manage', 'staff.manage', 'settings.manage', 'audit.view', 'outage.manage', 'documents.view', 'documents.manage'],
   },
   {
     id: 'director',
     name: 'Директор',
-    requires2FA: true,
+    requires2FA: false,
     isSystem: false,
     permissions: [
       'dashboard.view', 'shift.view', 'floor.view', 'floor.manage', 'bookings.view', 'bookings.manage', 'bookings.deposit',
@@ -151,7 +160,7 @@ const DEFAULT_ROLES = [
   {
     id: 'floor_admin',
     name: 'Администратор зала',
-    requires2FA: true,
+    requires2FA: false,
     isSystem: false,
     permissions: [
       'dashboard.view', 'shift.view', 'floor.view', 'floor.manage', 'bookings.view', 'bookings.manage', 'bookings.deposit',
@@ -162,7 +171,7 @@ const DEFAULT_ROLES = [
   {
     id: 'manager',
     name: 'Управляющий',
-    requires2FA: true,
+    requires2FA: false,
     isSystem: false,
     permissions: [
       'dashboard.view', 'shift.view', 'floor.view', 'floor.manage', 'bookings.view', 'bookings.manage', 'bookings.deposit',
@@ -216,7 +225,7 @@ const DEFAULT_ROLES = [
   {
     id: 'accountant',
     name: 'Бухгалтер',
-    requires2FA: true,
+    requires2FA: false,
     isSystem: false,
     permissions: ['dashboard.view', 'finance.view', 'documents.view', 'documents.download'],
   },
@@ -239,29 +248,36 @@ const DEFAULT_ROLES = [
 // Default demo staff accounts (all passwords: "bmg" + role hint; PINs for quick terminal switching)
 function buildInitialStaff() {
   return [
-    { id: 's-owner', username: 'owner', name: 'Рустам (Владелец)', department: 'Управление', roles: ['owner'], passwordHash: hashPassword('owner123'), pin: '1111', active: true, createdAt: '2026-12-01T08:00:00Z' },
-    { id: 's-admin', username: 'admin', name: 'Лейла (Адм. зала)', department: 'Зал', roles: ['floor_admin'], passwordHash: hashPassword('admin123'), pin: '2222', active: true, createdAt: '2026-12-01T08:00:00Z' },
-    { id: 's-chef', username: 'chef', name: 'Эмин (Шеф-повар)', department: 'Кухня', roles: ['chef'], passwordHash: hashPassword('chef123'), pin: '3333', active: true, createdAt: '2026-12-01T08:00:00Z' },
-    { id: 's-waiter', username: 'waiter', name: 'Айдан (Официант)', department: 'Зал', roles: ['waiter'], passwordHash: hashPassword('waiter123'), pin: '4444', active: true, createdAt: '2026-12-01T08:00:00Z' },
-    { id: 's-bar', username: 'bar', name: 'Орхан (Бармен)', department: 'Бар', roles: ['bartender'], passwordHash: hashPassword('bar123'), pin: '5555', active: true, createdAt: '2026-12-01T08:00:00Z' },
-    { id: 's-hookah', username: 'hookah', name: 'Камран (Кальянщик)', department: 'Кальянная', roles: ['hookah_master'], passwordHash: hashPassword('hookah123'), pin: '6666', active: true, createdAt: '2026-12-01T08:00:00Z' },
-    { id: 's-hostess', username: 'hostess', name: 'Нармин (Хостес)', department: 'Зал', roles: ['hostess'], passwordHash: hashPassword('hostess123'), pin: '7777', active: true, createdAt: '2026-12-01T08:00:00Z' },
+    { id: 's-owner', username: 'owner', name: 'Рустам Алиев', firstName: 'Рустам', lastName: 'Алиев', age: 36, phone: '+994 50 200 11 01', email: 'rustam@bemyguest.az', hireDate: '2023-04-10', bio: 'Основатель и владелец Be My Guest Lounge.', emergencyContact: '+994 50 200 11 99', photo: '', department: 'Управление', roles: ['owner'], passwordHash: hashPassword('owner123'), pin: '1111', active: true, createdAt: '2026-12-01T08:00:00Z' },
+    { id: 's-admin', username: 'admin', name: 'Лейла Мамедова', firstName: 'Лейла', lastName: 'Мамедова', age: 29, phone: '+994 50 200 11 02', email: 'leyla@bemyguest.az', hireDate: '2024-02-15', bio: 'Администратор основного зала и VIP Lounge.', emergencyContact: '+994 50 200 11 88', photo: '', department: 'Зал', roles: ['floor_admin'], passwordHash: hashPassword('admin123'), pin: '2222', active: true, createdAt: '2026-12-01T08:00:00Z' },
+    { id: 's-chef', username: 'chef', name: 'Эмин Гасанов', firstName: 'Эмин', lastName: 'Гасанов', age: 33, phone: '+994 50 200 11 03', email: 'emin@bemyguest.az', hireDate: '2023-09-01', bio: 'Шеф-повар. Контроль техкарт и аллергенов.', emergencyContact: '+994 50 200 11 77', photo: '', department: 'Кухня', roles: ['chef'], passwordHash: hashPassword('chef123'), pin: '3333', active: true, createdAt: '2026-12-01T08:00:00Z' },
+    { id: 's-waiter', username: 'waiter', name: 'Айдан Керимова', firstName: 'Айдан', lastName: 'Керимова', age: 23, phone: '+994 50 200 11 04', email: 'aydan@bemyguest.az', hireDate: '2025-05-12', bio: 'Старший официант дневной и вечерней смены.', emergencyContact: '+994 50 200 11 66', photo: '', department: 'Зал', roles: ['waiter'], passwordHash: hashPassword('waiter123'), pin: '4444', active: true, createdAt: '2026-12-01T08:00:00Z' },
+    { id: 's-bar', username: 'bar', name: 'Орхан Гулиев', firstName: 'Орхан', lastName: 'Гулиев', age: 26, phone: '+994 50 200 11 05', email: 'orkhan@bemyguest.az', hireDate: '2024-08-20', bio: 'Бармен, авторские лимонады и кофе Hario V60.', emergencyContact: '+994 50 200 11 55', photo: '', department: 'Бар', roles: ['bartender'], passwordHash: hashPassword('bar123'), pin: '5555', active: true, createdAt: '2026-12-01T08:00:00Z' },
+    { id: 's-hookah', username: 'hookah', name: 'Камран Исмаилов', firstName: 'Камран', lastName: 'Исмаилов', age: 25, phone: '+994 50 200 11 06', email: 'kamran@bemyguest.az', hireDate: '2024-11-03', bio: 'Кальянный мастер, вечерние смены.', emergencyContact: '+994 50 200 11 44', photo: '', department: 'Кальянная', roles: ['hookah_master'], passwordHash: hashPassword('hookah123'), pin: '6666', active: true, createdAt: '2026-12-01T08:00:00Z' },
+    { id: 's-hostess', username: 'hostess', name: 'Нармин Сафарова', firstName: 'Нармин', lastName: 'Сафарова', age: 22, phone: '+994 50 200 11 07', email: 'narmin@bemyguest.az', hireDate: '2025-07-01', bio: 'Хостес, встреча гостей и управление бронями.', emergencyContact: '+994 50 200 11 33', photo: '', department: 'Зал', roles: ['hostess'], passwordHash: hashPassword('hostess123'), pin: '7777', active: true, createdAt: '2026-12-01T08:00:00Z' },
   ];
 }
 
-// Floor plan tables with coordinates for interactive SVG map
+// Symmetrical, collision-free floor zones & tables for interactive SVG map (viewBox 680x436)
+const DEFAULT_FLOOR_ZONES = [
+  { id: 'z-main', name: 'Основной зал', label: 'ОСНОВНОЙ ЗАЛ · У ОКНА', x: 24, y: 20, w: 516, h: 252, color: '#D8BC82', isDecor: false },
+  { id: 'z-bar', name: 'Бар', label: 'БАР · КОФЕ · ЛАУНЖ', x: 562, y: 20, w: 94, h: 252, color: '#D8BC82', isDecor: true },
+  { id: 'z-terrace', name: 'Терраса', label: 'ТЕРРАСА', x: 24, y: 292, w: 280, h: 126, color: '#4ADE80', isDecor: false },
+  { id: 'z-vip', name: 'VIP Lounge', label: 'VIP LOUNGE', x: 324, y: 292, w: 216, h: 126, color: '#D8BC82', isDecor: false },
+];
+
 const INITIAL_TABLES = [
-  { id: 't1', number: '1', capacity: 2, zone: 'Основной зал', x: 80, y: 70, w: 72, h: 62, combinable: true, status: 'free', combinedWith: null },
-  { id: 't2', number: '2', capacity: 2, zone: 'Основной зал', x: 185, y: 70, w: 72, h: 62, combinable: true, status: 'green', combinedWith: null },
-  { id: 't3', number: '3', capacity: 4, zone: 'Основной зал', x: 295, y: 70, w: 100, h: 68, combinable: true, status: 'yellow', combinedWith: null },
-  { id: 't4', number: '4', capacity: 4, zone: 'Основной зал', x: 430, y: 70, w: 100, h: 68, combinable: true, status: 'free', combinedWith: null },
-  { id: 't5', number: '5', capacity: 4, zone: 'Основной зал', x: 80, y: 180, w: 100, h: 68, combinable: true, status: 'red', combinedWith: null },
-  { id: 't6', number: '6', capacity: 6, zone: 'Основной зал', x: 220, y: 180, w: 130, h: 72, combinable: true, status: 'free', combinedWith: null },
-  { id: 't7', number: '7', capacity: 4, zone: 'У окна', x: 390, y: 180, w: 100, h: 68, combinable: false, status: 'green', combinedWith: null },
-  { id: 't8', number: '8', capacity: 2, zone: 'Терраса', x: 80, y: 295, w: 74, h: 62, combinable: true, status: 'free', combinedWith: null },
-  { id: 't9', number: '9', capacity: 4, zone: 'Терраса', x: 190, y: 295, w: 100, h: 68, combinable: true, status: 'yellow', combinedWith: null },
-  { id: 't10', number: '10', capacity: 8, zone: 'VIP Lounge', x: 330, y: 290, w: 170, h: 80, combinable: false, status: 'free', combinedWith: null },
-  { id: 't11', number: '11', capacity: 4, zone: 'Терраса', x: 540, y: 70, w: 96, h: 68, combinable: false, status: 'out_of_service', combinedWith: null },
+  { id: 't1', number: '1', capacity: 2, zone: 'Основной зал', shape: 'round', chairLayout: 'auto', rotation: 0, x: 52, y: 80, w: 68, h: 68, combinable: true, status: 'free', combinedWith: null },
+  { id: 't2', number: '2', capacity: 2, zone: 'Основной зал', shape: 'round', chairLayout: 'auto', rotation: 0, x: 158, y: 80, w: 68, h: 68, combinable: true, status: 'green', combinedWith: null },
+  { id: 't3', number: '3', capacity: 4, zone: 'Основной зал', shape: 'rect', chairLayout: 'top_bottom', rotation: 0, x: 266, y: 80, w: 102, h: 64, combinable: true, status: 'yellow', combinedWith: null },
+  { id: 't4', number: '4', capacity: 4, zone: 'Основной зал', shape: 'rect', chairLayout: 'top_bottom', rotation: 0, x: 404, y: 80, w: 102, h: 64, combinable: true, status: 'free', combinedWith: null },
+  { id: 't5', number: '5', capacity: 4, zone: 'Основной зал', shape: 'square', chairLayout: 'all_around', rotation: 0, x: 52, y: 186, w: 72, h: 64, combinable: true, status: 'red', combinedWith: null },
+  { id: 't6', number: '6', capacity: 6, zone: 'Основной зал', shape: 'rect', chairLayout: 'top_bottom', rotation: 0, x: 162, y: 186, w: 128, h: 64, combinable: true, status: 'free', combinedWith: null },
+  { id: 't7', number: '7', capacity: 4, zone: 'У окна', shape: 'oval', chairLayout: 'all_around', rotation: 0, x: 320, y: 186, w: 96, h: 62, combinable: false, status: 'green', combinedWith: null },
+  { id: 't11', number: '11', capacity: 4, zone: 'Основной зал', shape: 'rect', chairLayout: 'top_bottom', rotation: 0, x: 438, y: 186, w: 84, h: 62, combinable: false, status: 'out_of_service', combinedWith: null },
+  { id: 't8', number: '8', capacity: 2, zone: 'Терраса', shape: 'round', chairLayout: 'auto', rotation: 0, x: 54, y: 336, w: 62, h: 62, combinable: true, status: 'free', combinedWith: null },
+  { id: 't9', number: '9', capacity: 4, zone: 'Терраса', shape: 'rect', chairLayout: 'top_bottom', rotation: 0, x: 162, y: 338, w: 108, h: 58, combinable: true, status: 'yellow', combinedWith: null },
+  { id: 't10', number: '10', capacity: 8, zone: 'VIP Lounge', shape: 'booth', chairLayout: 'top_bottom', rotation: 0, x: 348, y: 338, w: 168, h: 58, combinable: false, status: 'free', combinedWith: null },
 ];
 
 const OPEN_QUESTIONS = [
@@ -655,19 +671,24 @@ function buildInitialState(menuItems, categories) {
         kind: 'dine_in',
         source: 'guest',
         author: 'Анар',
+        openedById: 's-waiter',
+        closedById: 's-admin',
+        shiftName: 'Вечер',
+        status: 'closed',
         orderComment: 'Всё понравилось',
         waiterAccepted: true,
         waiterAcceptedBy: 'Айдан (Официант)',
         createdAt: '2026-12-19T19:15:00Z',
         updatedAt: '2026-12-19T20:40:00Z',
+        closedAt: '2026-12-19T21:10:00Z',
         allergyFlag: false,
         allergyConfirmed: true,
         allergyConfirmedBy: null,
         allergyConfirmedAt: null,
         items: [
-          { lineId: 'l-p1', menuId: 'm-41', name: 'Dumanlı steak', department: 'kitchen', unitPrice: 18.0, qty: 2, snapshotAllergens: ['dairy'], comment: '', tags: ['хорошая прожарка'], allergy: null, status: 'served', cancelled: false, cancelReason: '', hookah: null },
-          { lineId: 'l-p2', menuId: 'm-127', name: 'Ice Mocha', department: 'bar', unitPrice: 9.5, qty: 2, snapshotAllergens: ['dairy'], comment: '', tags: [], allergy: null, status: 'served', cancelled: false, cancelReason: '', hookah: null },
-          { lineId: 'l-p3', menuId: 'm-148', name: 'Qəlyan premium', department: 'hookah', unitPrice: 30.0, qty: 1, snapshotAllergens: [], comment: '', tags: [], allergy: null, status: 'served', cancelled: false, cancelReason: '', hookah: { flavor: 'Цитрус микс', strength: 'Средний (5/10)', serveTime: 'Сразу', needsCoals: false } },
+          { lineId: 'l-p1', menuId: 'm-41', name: 'Dumanlı steak', categoryName: 'Əsas yeməklər', department: 'kitchen', unitPrice: 18.0, qty: 2, snapshotAllergens: ['dairy'], comment: '', tags: ['хорошая прожарка'], allergy: null, status: 'served', cancelled: false, cancelReason: '', hookah: null },
+          { lineId: 'l-p2', menuId: 'm-127', name: 'Ice Mocha', categoryName: 'Qəhvələr', department: 'bar', unitPrice: 9.5, qty: 2, snapshotAllergens: ['dairy'], comment: '', tags: [], allergy: null, status: 'served', cancelled: false, cancelReason: '', hookah: null },
+          { lineId: 'l-p3', menuId: 'm-148', name: 'Qəlyan premium', categoryName: 'Qelyan', department: 'hookah', unitPrice: 30.0, qty: 1, snapshotAllergens: [], comment: '', tags: [], allergy: null, status: 'served', cancelled: false, cancelReason: '', hookah: { flavor: 'Цитрус микс', strength: 'Средний (5/10)', serveTime: 'Сразу', needsCoals: false } },
         ],
       },
     ],
@@ -726,11 +747,14 @@ function buildInitialState(menuItems, categories) {
         id: 'chk-2',
         visitId: 'v-past-1',
         tableNumber: '4',
-        total: 82.0,
+        total: 85.0,
+        paymentMethod: 'card',
+        refunds: [],
         manualAdjustments: [],
         source: 'pos',
         status: 'paid',
         createdAt: '2026-12-19T21:10:00Z',
+        closedAt: '2026-12-19T21:10:00Z',
       },
     ],
     reviews: [
@@ -870,8 +894,21 @@ function buildInitialState(menuItems, categories) {
         ],
       },
     ],
-    // Historical real records across past 14 days so analytics charts reflect REAL records!
-    historicalStats: buildRealHistoryRecords(now),
+    // Historical stats left empty in production analytics (Analytics v2.1: zero fabricated data!)
+    historicalStats: [],
+    schedules: [
+      { id: 'sch-1', staffId: 's-waiter', staffName: 'Айдан (Официант)', role: 'waiter', date: todayISO, start: '12:00', end: '22:00', type: 'work', status: 'published', note: 'Основной зал' },
+      { id: 'sch-2', staffId: 's-chef', staffName: 'Эмин (Шеф-повар)', role: 'chef', date: todayISO, start: '11:00', end: '23:00', type: 'work', status: 'published', note: 'Кухня' },
+      { id: 'sch-3', staffId: 's-bar', staffName: 'Орхан (Бармен)', role: 'bartender', date: todayISO, start: '14:00', end: '02:00', type: 'work', status: 'published', note: 'Бар (через полночь)' },
+      { id: 'sch-4', staffId: 's-hookah', staffName: 'Камран (Кальянщик)', role: 'hookah_master', date: todayISO, start: '16:00', end: '02:00', type: 'work', status: 'published', note: 'Кальянная' },
+      { id: 'sch-5', staffId: 's-hostess', staffName: 'Нармин (Хостес)', role: 'hostess', date: todayISO, start: '13:00', end: '23:00', type: 'work', status: 'draft', note: 'Черновик графика' },
+    ],
+    timeLogs: [
+      { id: 'tl-1', staffId: 's-waiter', staffName: 'Айдан (Официант)', businessDate: todayISO, clockIn: new Date(now.getTime() - 180 * 60000).toISOString(), clockOut: null, breaks: [], status: 'active', offlineMarked: false, history: [] },
+      { id: 'tl-2', staffId: 's-chef', staffName: 'Эмин (Шеф-повар)', businessDate: todayISO, clockIn: new Date(now.getTime() - 210 * 60000).toISOString(), clockOut: null, breaks: [], status: 'active', offlineMarked: false, history: [] },
+    ],
+    antiFraudLog: [],
+    cashShifts: [],
   };
 }
 
@@ -948,6 +985,8 @@ module.exports = {
   ALL_PERMISSIONS,
   DEFAULT_ROLES,
   OPEN_QUESTIONS,
+  DEFAULT_FLOOR_ZONES,
+  INITIAL_TABLES,
   buildInitialState,
   getShiftName,
 };

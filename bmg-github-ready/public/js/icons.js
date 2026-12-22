@@ -37,9 +37,49 @@ window.BMG_ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   trend: '<path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  // Discreet staff/CRM emblem: minimalist key inside octagonal crest
+  staffPortal: '<path d="M12 2.5 19.5 6v6c0 4.5-3.2 7.8-7.5 9.5C7.7 19.8 4.5 16.5 4.5 12V6L12 2.5z"/><circle cx="12" cy="10.2" r="2"/><path d="M12 12.2v3.6M12 14.5h1.8"/>',
+  calendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 9h18M8 14h2M14 14h2M8 18h2"/>',
+  download: '<path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+  filter: '<path d="M4 5h16l-6 7v6l-4 2v-8L4 5z"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  refresh: '<path d="M3 12a9 9 0 1 0 2.6-6.3L3 8"/><path d="M3 3v5h5"/>',
+  chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+  chevronRight: '<path d="m9 18 6-6-6-6"/>',
+  paperclip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  bot: '<rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 2v6M8 14h.01M16 14h.01M9 17h6"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
 };
 
 window.bmgIcon = function bmgIcon(name, cls = 'ico') {
   const path = window.BMG_ICONS[name] || window.BMG_ICONS.overview;
   return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
+};
+
+// Crisp inline SVG flags (works cleanly on Windows, macOS, iOS & Android unlike regional emoji)
+window.BMG_FLAGS = {
+  ru: `<svg class="flag-svg" viewBox="0 0 24 16" aria-hidden="true">
+    <rect width="24" height="5.34" y="0" fill="#F5F7FA"/>
+    <rect width="24" height="5.34" y="5.33" fill="#1E54B7"/>
+    <rect width="24" height="5.34" y="10.66" fill="#D52B1E"/>
+  </svg>`,
+  az: `<svg class="flag-svg" viewBox="0 0 24 16" aria-hidden="true">
+    <rect width="24" height="5.34" y="0" fill="#0092BC"/>
+    <rect width="24" height="5.34" y="5.33" fill="#E4002B"/>
+    <rect width="24" height="5.34" y="10.66" fill="#00AF66"/>
+    <circle cx="11.2" cy="8" r="2.2" fill="#FFFFFF"/>
+    <circle cx="11.85" cy="8" r="1.78" fill="#E4002B"/>
+    <polygon points="14.1,6.9 14.38,7.62 15.14,7.66 14.55,8.14 14.74,8.88 14.1,8.46 13.46,8.88 13.65,8.14 13.06,7.66 13.82,7.62" fill="#FFFFFF"/>
+  </svg>`,
+  en: `<svg class="flag-svg" viewBox="0 0 24 16" aria-hidden="true">
+    <rect width="24" height="16" fill="#012169"/>
+    <path d="M0 0L24 16M24 0L0 16" stroke="#FFFFFF" stroke-width="3.2"/>
+    <path d="M0 0L24 16M24 0L0 16" stroke="#C8102E" stroke-width="1.6"/>
+    <path d="M12 0V16M0 8H24" stroke="#FFFFFF" stroke-width="5"/>
+    <path d="M12 0V16M0 8H24" stroke="#C8102E" stroke-width="2.8"/>
+  </svg>`,
+};
+
+window.bmgFlag = function bmgFlag(lang) {
+  return window.BMG_FLAGS[lang] || window.BMG_FLAGS.ru;
 };

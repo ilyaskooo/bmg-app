@@ -4,26 +4,36 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0f3023">
+  <link rel="icon" type="image/jpeg" href="/img/bmg-logo.jpg">
   <title>Be My Guest — BMG Guest</title>
-  <link rel="stylesheet" href="/css/tokens-guest.css">
-  <link rel="stylesheet" href="/css/app.css">
-  <link rel="stylesheet" href="/css/bmg-ui.css">
+  <link rel="stylesheet" href="/css/tokens-guest.css?v=20261223b">
+  <link rel="stylesheet" href="/css/app.css?v=20261223b">
+  <link rel="stylesheet" href="/css/bmg-ui.css?v=20261223b">
 </head>
 <body>
-  <header class="app-header">
+  <div id="bmg-splash" class="bmg-splash" aria-hidden="true">
+    <div class="splash-inner">
+      <div class="splash-ring">
+        <div class="bmg-logo-splash"><img src="/img/bmg-logo.jpg" alt="Be My Guest"></div>
+      </div>
+      <div class="splash-title">Be My Guest</div>
+      <div class="splash-sub" id="splash-tagline">Premium Lounge · Baku</div>
+      <div class="splash-bar"><span></span></div>
+    </div>
+  </div>
+
+  <header class="app-header" id="guest-header">
     <div class="header-inner">
-      <div class="brand">
-        <h1 id="venue-name">Be My Guest</h1>
-        <small id="venue-sub">Premium Lounge</small>
+      <div class="brand brand-with-logo">
+        <div class="bmg-logo-circle" style="width:38px;height:38px"><img src="/img/bmg-logo.jpg" alt="BMG"></div>
+        <div>
+          <h1 id="venue-name">Be My Guest</h1>
+          <small id="venue-sub">Premium Lounge</small>
+        </div>
       </div>
       <nav class="nav-tabs guest-desktop-nav" id="guest-nav"></nav>
       <div class="row" style="flex-wrap:nowrap;flex-shrink:0">
-        <select id="lang-select" class="input" style="width:auto;min-height:36px;padding:4px 8px;font-size:12px;font-weight:700" aria-label="Language">
-          <option value="ru">RU</option>
-          <option value="az">AZ</option>
-          <option value="en">EN</option>
-        </select>
-        <a class="btn btn-sm" id="crm-link" href="/crm" style="min-height:36px">CRM</a>
+        <div class="lang-flags" id="lang-flags" role="group" aria-label="Language"></div>
       </div>
     </div>
   </header>
@@ -39,8 +49,9 @@
   <div id="modal-root"></div>
   <div id="toast-stack" class="toast-stack"></div>
 
-  <script src="/js/icons.js"></script>
-  <script src="/js/i18n.js"></script>
-  <script src="/js/guest-app.js"></script>
+  <script src="/js/icons.js?v=20261223b"></script>
+  <script src="/js/i18n.js?v=20261223b"></script>
+  <script src="/js/floor-renderer.js?v=20261223b"></script>
+  <script src="/js/guest-app.js?v=20261223b"></script>
 </body>
 </html>

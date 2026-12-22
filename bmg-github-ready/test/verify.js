@@ -41,17 +41,13 @@ async function run() {
       assert(unv.allergenNotice.includes('официанта'));
     })();
 
-    // Staff logins (with real 2FA for owner!)
+    // Staff logins (username + password, no 2FA)
     let ownerToken, chefToken, waiterToken, guestToken;
-    await check('Auth: Owner login enforces 2FA and verifies code', async () => {
+    await check('Auth: Owner logs in with username & password (HttpOnly cookie, no 2FA)', async () => {
       const r = await req(base, '/api/crm/auth/login', { method: 'POST', body: { username: 'owner', password: 'owner123' } });
       assert.strictEqual(r.status, 200);
-      assert.strictEqual(r.data.requires2FA, true);
-      // Before 2FA, CRM endpoint MUST reject!
-      const blocked = await req(base, '/api/crm/dashboard', { token: r.data.token });
-      assert.strictEqual(blocked.status, 403);
-      const v = await req(base, '/api/crm/auth/verify-2fa', { method: 'POST', token: r.data.token, body: { code: r.data.demo2FACode } });
-      assert.strictEqual(v.status, 200);
+      assert.strictEqual(r.data.requires2FA, false);
+      assert.strictEqual(r.data.demo2FACode, undefined);
       ownerToken = r.data.token;
     })();
 
@@ -82,18 +78,9 @@ async function run() {
       }
     })();
 
-    // AC #1: Guest without account books table with verified SMS phone
+    // AC #1: Guest without account books table without SMS confirmation
     let anonBooking;
-    await check('AC-01: Guest without account books table with SMS verification', async () => {
-      const noSms = await req(base, '/api/guest/bookings', {
-        method: 'POST',
-        body: { tableId: 't4', date: '2026-12-26', time: '20:00', guestsCount: 2, guestName: 'Фарид', phone: '+994557778899' },
-      });
-      assert.strictEqual(noSms.status, 400);
-      const sms = await req(base, '/api/guest/sms/send', { method: 'POST', body: { phone: '+994557778899' } });
-      assert.strictEqual(sms.status, 200);
-      const ver = await req(base, '/api/guest/sms/verify', { method: 'POST', body: { phone: '+994557778899', code: sms.data.demoCode } });
-      assert.strictEqual(ver.status, 200);
+    await check('AC-01: Guest without account books table (no SMS required)', async () => {
       const ok = await req(base, '/api/guest/bookings', {
         method: 'POST',
         body: { tableId: 't4', date: '2026-12-26', time: '20:00', guestsCount: 2, guestName: 'Фарид', phone: '+994557778899' },
@@ -105,8 +92,6 @@ async function run() {
 
     // AC #2: Double booking prevention + hold lock
     await check('AC-02: Two guests cannot book overlapping slot', async () => {
-      const sms = await req(base, '/api/guest/sms/send', { method: 'POST', body: { phone: '+994550001122' } });
-      await req(base, '/api/guest/sms/verify', { method: 'POST', body: { phone: '+994550001122', code: sms.data.demoCode } });
       const clash = await req(base, '/api/guest/bookings', {
         method: 'POST',
         body: { tableId: 't4', date: '2026-12-26', time: '20:30', guestsCount: 2, guestName: 'Второй', phone: '+994550001122' },

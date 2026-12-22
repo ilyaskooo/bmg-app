@@ -2,7 +2,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { CATEGORIES, buildInitialMenu } = require('./seed-menu');
-const { buildInitialState } = require('./seed-data');
+const { buildInitialState, DEFAULT_FLOOR_ZONES, INITIAL_TABLES } = require('./seed-data');
+const { applyDemoMonth } = require('./seed-demo-month');
 
 const DATA_DIR = process.env.DATA_DIR
   ? path.resolve(process.env.DATA_DIR)
@@ -24,37 +25,142 @@ class Store {
 
   ensureExtendedCollections() {
     const s = this.state;
-    if (!Array.isArray(s.messages)) s.messages = [];
-    if (!Array.isArray(s.guestThreads)) s.guestThreads = [];
-    if (!Array.isArray(s.heroSlides)) s.heroSlides = [];
-    if (!s.guestNotes || typeof s.guestNotes !== 'object') s.guestNotes = {};
-    if (!Array.isArray(s.allPermissions)) s.allPermissions = [];
-    for (const p of ['chat.view', 'chat.send', 'guests.view', 'guests.manage', 'analytics.view']) {
-      if (!s.allPermissions.includes(p)) s.allPermissions.push(p);
+    let migrated = false;
+    const ensureArr = (k) => { if (!Array.isArray(s[k])) { s[k] = []; migrated = true; } };
+    ensureArr('messages');
+    ensureArr('guestThreads');
+    ensureArr('heroSlides');
+    ensureArr('schedules');
+    ensureArr('timeLogs');
+    ensureArr('antiFraudLog');
+    ensureArr('cashShifts');
+    ensureArr('allPermissions');
+    if (!s.aiConfig || typeof s.aiConfig !== 'object') {
+      s.aiConfig = { provider: 'auto', apiKey: '', model: '', baseUrl: '', updatedAt: null, updatedBy: null };
+      migrated = true;
     }
-    // Backfill permissions for existing saved roles without losing custom edits
+    if (!s.aiThreads || typeof s.aiThreads !== 'object') {
+      s.aiThreads = {}; // staffId -> [{ id, sender: 'staff'|'ai', senderId, senderName, text, attachments, at, provider, model }]
+      migrated = true;
+    }
+    if (!Array.isArray(s.floorZones) || !s.floorZones.length) {
+      s.floorZones = JSON.parse(JSON.stringify(DEFAULT_FLOOR_ZONES));
+      migrated = true;
+    }
+    // Auto-fix legacy overlapping table coordinates (v1 layout where #11 overlapped Bar & #3 touched label)
+    const t11 = (s.tables || []).find((t) => t.id === 't11');
+    if (t11 && Number(t11.x) >= 520 && Number(t11.y) <= 90) {
+      const defById = new Map((INITIAL_TABLES || []).map((d) => [d.id, d]));
+      for (const t of s.tables || []) {
+        const d = defById.get(t.id);
+        if (d) {
+          t.x = d.x; t.y = d.y; t.w = d.w; t.h = d.h;
+          if (!t.shape) t.shape = d.shape;
+          if (!t.chairLayout) t.chairLayout = d.chairLayout;
+        }
+      }
+      migrated = true;
+    }
+    for (const t of s.tables || []) {
+      if (!t.shape) { t.shape = t.capacity <= 2 ? 'round' : (t.zone === 'VIP Lounge' ? 'booth' : 'rect'); migrated = true; }
+      if (!t.chairLayout) { t.chairLayout = 'auto'; migrated = true; }
+      if (typeof t.rotation !== 'number') { t.rotation = 0; migrated = true; }
+    }
+    if (!s.guestNotes || typeof s.guestNotes !== 'object') { s.guestNotes = {}; migrated = true; }
+
+    // Ensure v2.1 settings defaults without overwriting custom choices
+    const setDef = {
+      businessDayStart: '06:00',
+      revenueAttribution: 'by_close',
+      lateToleranceMinutes: 5,
+      vipThresholdAzn: 250,
+      inactiveDays: 30,
+      taxMode: 'excluded',
+      floorRotation: 0,
+    };
+    s.settings = s.settings || {};
+    for (const [k, v] of Object.entries(setDef)) {
+      if (s.settings[k] === undefined) { s.settings[k] = v; migrated = true; }
+    }
+
+    // One-time fix for legacy chk-2 seed mismatch (o-past-1 = 85.00 AZN)
+    const chk2 = (s.checks || []).find((c) => c.id === 'chk-2' && c.visitId === 'v-past-1');
+    if (chk2 && Number(chk2.total) === 82) {
+      chk2.total = 85.0;
+      if (!chk2.paymentMethod) chk2.paymentMethod = 'card';
+      if (!chk2.closedAt) chk2.closedAt = chk2.createdAt;
+      migrated = true;
+    }
+
+    for (const p of ['chat.view', 'chat.send', 'guests.view', 'guests.manage', 'analytics.view', 'shifts.manage', 'finance.export']) {
+      if (!s.allPermissions.includes(p)) { s.allPermissions.push(p); migrated = true; }
+    }
     const addPerms = {
-      owner: ['chat.view', 'chat.send', 'guests.view', 'guests.manage', 'analytics.view'],
-      director: ['chat.view', 'chat.send', 'guests.view', 'guests.manage', 'analytics.view'],
-      floor_admin: ['chat.view', 'chat.send', 'guests.view', 'guests.manage'],
-      manager: ['chat.view', 'chat.send', 'guests.view', 'guests.manage', 'analytics.view'],
+      owner: ['chat.view', 'chat.send', 'guests.view', 'guests.manage', 'analytics.view', 'shifts.manage', 'finance.export'],
+      director: ['chat.view', 'chat.send', 'guests.view', 'guests.manage', 'analytics.view', 'shifts.manage', 'finance.export'],
+      floor_admin: ['chat.view', 'chat.send', 'guests.view', 'guests.manage', 'shifts.manage'],
+      manager: ['chat.view', 'chat.send', 'guests.view', 'guests.manage', 'analytics.view', 'shifts.manage'],
       hostess: ['chat.view', 'chat.send', 'guests.view'],
-      chef: ['chat.view', 'chat.send'],
+      chef: ['chat.view', 'chat.send', 'analytics.view'],
       waiter: ['chat.view', 'chat.send', 'guests.view'],
       bartender: ['chat.view', 'chat.send'],
       hookah_master: ['chat.view', 'chat.send'],
       cashier: ['chat.view', 'chat.send'],
-      accountant: ['chat.view', 'analytics.view'],
+      accountant: ['chat.view', 'analytics.view', 'finance.export'],
       marketer: ['chat.view', 'chat.send', 'analytics.view'],
     };
     for (const role of s.roles || []) {
+      if (role.requires2FA) { role.requires2FA = false; migrated = true; }
       const extra = addPerms[role.id];
       if (extra) {
         for (const p of extra) {
-          if (!role.permissions.includes(p)) role.permissions.push(p);
+          if (!role.permissions.includes(p)) { role.permissions.push(p); migrated = true; }
         }
       }
     }
+    // Ensure staff profile fields exist on legacy DB records without overwriting user edits
+    for (const u of s.staff || []) {
+      if (u.firstName === undefined) {
+        const clean = String(u.name || '').replace(/\s*\([^)]*\)\s*/g, '').trim();
+        const parts = clean.split(/\s+/);
+        u.firstName = parts[0] || clean || u.username;
+        u.lastName = parts.slice(1).join(' ');
+        migrated = true;
+      }
+      if (u.lastName === undefined) { u.lastName = ''; migrated = true; }
+      if (u.age === undefined) { u.age = null; migrated = true; }
+      if (u.phone === undefined) { u.phone = ''; migrated = true; }
+      if (u.email === undefined) { u.email = ''; migrated = true; }
+      if (u.bio === undefined) { u.bio = ''; migrated = true; }
+      if (u.photo === undefined) { u.photo = ''; migrated = true; }
+      if (u.emergencyContact === undefined) { u.emergencyContact = ''; migrated = true; }
+      if (u.hireDate === undefined) { u.hireDate = (u.createdAt || '').slice(0, 10) || '2025-01-01'; migrated = true; }
+    }
+    // Seed ~30 days of clearly marked DEMO analytics records once so charts have real examples
+    if (!s.demoMonthCleared && !s.demoMonthSeeded && !(s.orders || []).some((o) => o.isDemo)) {
+      applyDemoMonth(this);
+      migrated = true;
+    }
+    if (migrated) {
+      // Safe migration backup before writing updated structure
+      if (fs.existsSync(DB_FILE)) {
+        try { fs.copyFileSync(DB_FILE, DB_FILE + '.bak'); } catch { /* ignore */ }
+      }
+      this.save();
+    }
+  }
+
+  // Append-only immutable anti-fraud log (NEVER truncated!)
+  recordAntiFraud(entry) {
+    this.state.antiFraudLog = this.state.antiFraudLog || [];
+    const rec = {
+      id: this.id('af'),
+      at: new Date().toISOString(),
+      ...entry,
+    };
+    this.state.antiFraudLog.unshift(rec);
+    this.save();
+    return rec;
   }
 
   subscribeSSE(client) {
@@ -81,8 +187,9 @@ class Store {
       }
     }
     const fresh = buildInitialState(buildInitialMenu(), CATEGORIES);
-    this.writeFile(fresh);
-    return fresh;
+    this.state = fresh;
+    this.ensureExtendedCollections();
+    return this.state;
   }
 
   writeFile(obj) {
@@ -97,6 +204,7 @@ class Store {
 
   reset() {
     this.state = buildInitialState(buildInitialMenu(), CATEGORIES);
+    this.ensureExtendedCollections();
     this.sessions.clear();
     this.smsCodes.clear();
     this.twoFactorCodes.clear();
@@ -202,9 +310,8 @@ class Store {
     return perms;
   }
 
-  staffRequires2FA(staff) {
-    const roleMap = new Map(this.state.roles.map((r) => [r.id, r]));
-    return (staff.roles || []).some((rid) => roleMap.get(rid)?.requires2FA);
+  staffRequires2FA() {
+    return false;
   }
 
   maskPhone(phone) {

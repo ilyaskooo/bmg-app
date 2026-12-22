@@ -53,18 +53,25 @@ function createServer(options = {}) {
 
       // Frontend routes: separate apps for Guest and CRM
       if (pathname === '/' || pathname === '/guest' || pathname === '/guest/') {
-        return serveStatic(res, PUBLIC_DIR, 'guest.html');
+        return serveStatic(res, PUBLIC_DIR, 'guest.html', req);
       }
       if (pathname === '/crm' || pathname === '/crm/') {
-        return serveStatic(res, PUBLIC_DIR, 'crm.html');
+        return serveStatic(res, PUBLIC_DIR, 'crm.html', req);
       }
       if (pathname === '/portal' || pathname === '/portal/') {
-        return serveStatic(res, PUBLIC_DIR, 'index.html');
+        return serveStatic(res, PUBLIC_DIR, 'index.html', req);
+      }
+
+      // Block direct access to legacy mockup page
+      if (pathname === '/mockups-stage1.html') {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not found');
+        return;
       }
 
       // Static assets
       const rel = pathname.replace(/^\/+/, '');
-      return serveStatic(res, PUBLIC_DIR, rel);
+      return serveStatic(res, PUBLIC_DIR, rel, req);
     } catch (err) {
       if (err.message === 'INVALID_JSON') return sendError(res, 400, 'Некорректный JSON', 'INVALID_JSON');
       if (err.message === 'PAYLOAD_TOO_LARGE') return sendError(res, 413, 'Слишком большой запрос', 'PAYLOAD_TOO_LARGE');
