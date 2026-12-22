@@ -136,11 +136,68 @@
     return data;
   }
 
-  function closeModal() { document.getElementById('modal-root').innerHTML = ''; }
+  let crmModalHistoryPushed = false;
+  function closeModal({ fromPop = false } = {}) {
+    document.getElementById('modal-root').innerHTML = '';
+    if (crmModalHistoryPushed) {
+      crmModalHistoryPushed = false;
+      if (!fromPop && history.state?.modal) history.back();
+    }
+  }
   function openModal(html) {
     document.getElementById('modal-root').innerHTML = `<div class="modal-backdrop" id="mb"><div class="modal">${html}</div></div>`;
     document.getElementById('mb').addEventListener('click', (e) => { if (e.target.id === 'mb') closeModal(); });
+    if (!crmModalHistoryPushed) {
+      history.pushState({ app: 'crm', section: state.section, modal: true }, '', `#${state.section}`);
+      crmModalHistoryPushed = true;
+    }
   }
+
+  function pushCrmHistory(sec, extra = {}, { replace = false } = {}) {
+    const st = { app: 'crm', section: sec, chatMobileOpen: Boolean(state.chatMobileOpen), analyticsTab: state.analyticsTab, ...extra };
+    const url = `#${sec}`;
+    try {
+      if (replace) history.replaceState(st, '', url);
+      else history.pushState(st, '', url);
+    } catch { /* ignore */ }
+  }
+
+  function readCrmSectionFromHash() {
+    const h = String(window.location.hash || '').replace(/^#/, '');
+    const found = NAV_ITEMS.find((x) => x[0] === h);
+    if (found && (!found[3] || hasPerm(found[3]))) return h;
+    return null;
+  }
+
+  window.addEventListener('popstate', (e) => {
+    const studio = document.querySelector('.fs-backdrop');
+    if (studio) {
+      studio.remove();
+      return;
+    }
+    const mr = document.getElementById('modal-root');
+    if (mr && mr.innerHTML) {
+      mr.innerHTML = '';
+      crmModalHistoryPushed = false;
+      return;
+    }
+    if (!state.staff) return;
+    if (e.state?.app === 'crm' && e.state.section) {
+      state.section = e.state.section;
+      state.chatMobileOpen = Boolean(e.state.chatMobileOpen);
+      if (e.state.analyticsTab) state.analyticsTab = e.state.analyticsTab;
+      document.body.classList.toggle('chat-view-active', state.section === 'chat');
+      renderShell();
+      return;
+    }
+    const fromHash = readCrmSectionFromHash();
+    if (fromHash && fromHash !== state.section) {
+      state.section = fromHash;
+      state.chatMobileOpen = false;
+      document.body.classList.toggle('chat-view-active', state.section === 'chat');
+      renderShell();
+    }
+  });
 
   // Slide-over Database Inspector Drawer: every chart opens its underlying DB records!
   async function openDrillDown({ type, value, extra }) {
@@ -359,7 +416,10 @@
       state.staff = me.staff;
       state.settings = me.settings;
       state.allergens = me.allergens || [];
-      chooseDefaultSection();
+      const fromHash = readCrmSectionFromHash();
+      if (fromHash) state.section = fromHash;
+      else chooseDefaultSection();
+      pushCrmHistory(state.section, {}, { replace: true });
       connectSSE();
       await refreshUnreadCount();
       return renderShell();
@@ -452,15 +512,21 @@
     state.staff = me.staff;
     state.settings = me.settings;
     state.allergens = me.allergens || [];
-    chooseDefaultSection();
+    const fromHash = readCrmSectionFromHash();
+    if (fromHash) state.section = fromHash;
+    else chooseDefaultSection();
+    pushCrmHistory(state.section, {}, { replace: true });
     connectSSE();
     await refreshUnreadCount();
     renderShell();
   }
 
-  function goSection(sec) {
-    state.section = sec;
-    state.chatMobileOpen = false;
+  function goSection(sec, { fromPop = false } = {}) {
+    if (state.section !== sec) {
+      state.section = sec;
+      state.chatMobileOpen = false;
+      if (!fromPop) pushCrmHistory(sec);
+    }
     document.body.classList.toggle('chat-view-active', sec === 'chat');
     renderShell();
   }
@@ -1674,6 +1740,7 @@
         state.chatTargetId = id;
         state.chatPendingAtts = [];
         state.chatMobileOpen = true;
+        pushCrmHistory('chat', { chatMobileOpen: true });
         renderChat(main);
       };
     });

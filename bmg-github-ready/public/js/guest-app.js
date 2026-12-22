@@ -155,11 +155,54 @@
     return data;
   }
 
-  function closeModal() { document.getElementById('modal-root').innerHTML = ''; }
+  const VALID_TABS = ['home', 'menu', 'booking', 'cart', 'chat', 'history', 'reviews', 'account'];
+  let modalHistoryPushed = false;
+
+  function closeModal({ fromPop = false } = {}) {
+    document.getElementById('modal-root').innerHTML = '';
+    if (modalHistoryPushed) {
+      modalHistoryPushed = false;
+      if (!fromPop && history.state?.modal) history.back();
+    }
+  }
   function openModal(html) {
     document.getElementById('modal-root').innerHTML = `<div class="modal-backdrop" id="mb"><div class="modal">${html}</div></div>`;
     document.getElementById('mb').addEventListener('click', (e) => { if (e.target.id === 'mb') closeModal(); });
+    if (!modalHistoryPushed) {
+      history.pushState({ app: 'guest', tab: state.tab, modal: true }, '', `#${state.tab}`);
+      modalHistoryPushed = true;
+    }
   }
+
+  function readTabFromHash() {
+    const h = String(window.location.hash || '').replace(/^#/, '');
+    return VALID_TABS.includes(h) ? h : 'home';
+  }
+
+  function pushGuestHistory(tab, { replace = false } = {}) {
+    const st = { app: 'guest', tab };
+    const url = `#${tab}`;
+    try {
+      if (replace) history.replaceState(st, '', url);
+      else if (history.state?.tab !== tab || history.state?.modal) history.pushState(st, '', url);
+    } catch { /* ignore */ }
+  }
+
+  window.addEventListener('popstate', async (e) => {
+    const hasModal = Boolean(document.getElementById('modal-root')?.innerHTML);
+    if (hasModal) {
+      closeModal({ fromPop: true });
+      return;
+    }
+    if (needsAuthGate()) {
+      const m = e.state?.authGateMode;
+      if (m === 'register' || m === 'login') state.authGateMode = m;
+      renderView();
+      return;
+    }
+    const target = VALID_TABS.includes(e.state?.tab) ? e.state.tab : readTabFromHash();
+    await switchTab(target, { fromPop: true });
+  });
 
   function connectSSE() {
     if (state.sse) { state.sse.close(); state.sse = null; }
@@ -235,6 +278,19 @@
     state.recommendations = menuData.recommendations || state.recommendations;
     startHeroRotation();
     connectSSE();
+    if (state.guest) {
+      state.tab = readTabFromHash();
+      if (state.tab === 'booking') {
+        await loadTables();
+        state.myBookings = (await api('/api/guest/bookings')).bookings || [];
+      }
+      if (state.tab === 'history') state.history = await api('/api/guest/history');
+      if (state.tab === 'reviews') state.publicReviews = await api('/api/guest/reviews/public');
+      if (state.tab === 'chat') await loadChat();
+      pushGuestHistory(state.tab, { replace: true });
+    } else {
+      history.replaceState({ app: 'guest', authGateMode: state.authGateMode }, '', '#auth');
+    }
     renderChrome();
     renderView();
     hideSplash();
@@ -321,8 +377,12 @@
     } else fab.style.display = 'none';
   }
 
-  async function switchTab(tab) {
+  async function switchTab(tab, { fromPop = false, replace = false } = {}) {
+    if (!VALID_TABS.includes(tab)) tab = 'home';
     state.tab = tab;
+    if (!fromPop && !needsAuthGate()) {
+      pushGuestHistory(tab, { replace });
+    }
     if (tab === 'booking') {
       await loadTables();
       if (state.guest) state.myBookings = (await api('/api/guest/bookings')).bookings || [];
@@ -887,7 +947,11 @@
     `;
     renderFlagButtons('gate-lang-flags');
     root.querySelectorAll('[data-amode]').forEach((b) => {
-      b.onclick = () => { state.authGateMode = b.dataset.amode; renderAuthGate(root); };
+      b.onclick = () => {
+        state.authGateMode = b.dataset.amode;
+        history.pushState({ app: 'guest', authGateMode: state.authGateMode }, '', `#${state.authGateMode}`);
+        renderAuthGate(root);
+      };
     });
     const rg = root.querySelector('#g-rg');
     const rnEl = root.querySelector('#g-rn'); if (rnEl) rnEl.oninput = (e) => { state.authForm.name = e.target.value; };
@@ -910,7 +974,7 @@
         state.guest = r.guest;
         state.authForm = { name: '', phone: '', password: '', consentPD: false };
         connectSSE(); toast(t('accountCreated'));
-        state.tab = 'home'; renderChrome(); renderView();
+        state.tab = 'home'; pushGuestHistory('home', { replace: true }); renderChrome(); renderView();
       } catch (err) { toast(err.message, 'error'); }
     };
     const li = root.querySelector('#g-li');
@@ -922,7 +986,7 @@
         });
         state.guest = r.guest;
         connectSSE(); toast(t('welcomeToast', { name: r.guest.name }));
-        state.tab = 'home'; renderChrome(); renderView();
+        state.tab = 'home'; pushGuestHistory('home', { replace: true }); renderChrome(); renderView();
       } catch (err) { toast(err.message, 'error'); }
     };
   }
