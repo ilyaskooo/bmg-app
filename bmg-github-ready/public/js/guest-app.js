@@ -213,23 +213,23 @@
         const m = await api('/api/guest/menu');
         state.menu = m.items || state.menu;
         state.recommendations = m.recommendations || state.recommendations;
-        if (state.tab === 'menu' || state.tab === 'home') renderView();
+        if (!needsAuthGate() && (state.tab === 'menu' || state.tab === 'home')) renderView();
       });
       es.addEventListener('hero_updated', (e) => {
         const d = JSON.parse(e.data || '{}');
-        if (Array.isArray(d.slides)) { state.heroSlides = d.slides; state.heroIdx = 0; if (state.tab === 'home') renderView(); }
+        if (Array.isArray(d.slides)) { state.heroSlides = d.slides; state.heroIdx = 0; if (!needsAuthGate() && state.tab === 'home') renderView(); }
       });
       es.addEventListener('recommendations_updated', async () => {
         const b = await api('/api/guest/bootstrap');
         state.recommendations = b.recommendations || state.recommendations;
-        if (state.tab === 'home' || state.tab === 'menu') renderView();
+        if (!needsAuthGate() && (state.tab === 'home' || state.tab === 'menu')) renderView();
       });
       es.addEventListener('floor_updated', async (e) => {
         const d = JSON.parse(e.data || '{}');
         if (typeof d.floorRotation === 'number' && state.config) {
           state.config.floorRotation = d.floorRotation;
         }
-        if (state.tab === 'booking') {
+        if (!needsAuthGate() && state.tab === 'booking') {
           await loadTables();
           renderView();
         }
@@ -237,7 +237,7 @@
       es.addEventListener('chat_reply', async () => {
         toast(t('chatNewReply'));
         await loadChat();
-        if (state.tab === 'chat') renderView();
+        if (!needsAuthGate() && state.tab === 'chat') renderView();
       });
     } catch { /* ignore */ }
   }
@@ -299,7 +299,7 @@
   function startHeroRotation() {
     if (state.heroTimer) clearInterval(state.heroTimer);
     state.heroTimer = setInterval(() => {
-      if (state.tab !== 'home' || state.heroSlides.length < 2) return;
+      if (needsAuthGate() || state.tab !== 'home' || state.heroSlides.length < 2) return;
       state.heroIdx = (state.heroIdx + 1) % state.heroSlides.length;
       renderView();
     }, 5500);
